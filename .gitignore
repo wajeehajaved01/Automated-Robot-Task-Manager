@@ -1,0 +1,10 @@
+# Build artifacts
+*.o
+waresync
+
+# Editor/OS
+.vscode/
+.idea/
+*.swp
+*~
+.DS_Store
