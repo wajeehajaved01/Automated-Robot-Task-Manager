@@ -1,0 +1,12 @@
+# Build outputs
+build/
+*.o
+*.a
+*.out
+*.exe
+
+# Editor / OS junk
+.DS_Store
+Thumbs.db
+.vscode/
+WhatsApp Image*.jpeg
