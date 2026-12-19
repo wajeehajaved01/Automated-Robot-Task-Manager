@@ -49,38 +49,52 @@ WsStatus ws_queue_push(WsOrderQueue *q, const WsOrder *order, const atomic_bool 
     return WS_OK;
 }
 
-static int select_index_for_algo(const WsOrderQueue *q, WsSchedAlgo algo) {
-    if (q->count <= 0) return -1;
-    if (algo == WS_ALGO_FCFS || algo == WS_ALGO_RR) {
-        return 0;
-    }
-
-    int best = 0;
+static bool order_beats(const WsOrder *a, const WsOrder *b, WsSchedAlgo algo) {
     if (algo == WS_ALGO_SJF) {
-        for (int i = 1; i < q->count; i++) {
-            if (q->items[i].remaining_ms < q->items[best].remaining_ms) {
-                best = i;
-            } else if (q->items[i].remaining_ms == q->items[best].remaining_ms &&
-                       q->items[i].arrival_ms < q->items[best].arrival_ms) {
-                best = i;
-            }
+        if (a->remaining_ms != b->remaining_ms) {
+            return a->remaining_ms < b->remaining_ms;
         }
-        return best;
+        if (a->arrival_ms != b->arrival_ms) {
+            return a->arrival_ms < b->arrival_ms;
+        }
+        return a->id < b->id;
     }
 
     if (algo == WS_ALGO_PRIORITY) {
-        for (int i = 1; i < q->count; i++) {
-            if (q->items[i].priority > q->items[best].priority) {
-                best = i;
-            } else if (q->items[i].priority == q->items[best].priority &&
-                       q->items[i].arrival_ms < q->items[best].arrival_ms) {
-                best = i;
-            }
+        if (a->priority != b->priority) {
+            return a->priority > b->priority;
         }
-        return best;
+        if (a->arrival_ms != b->arrival_ms) {
+            return a->arrival_ms < b->arrival_ms;
+        }
+        return a->id < b->id;
     }
 
-    return 0;
+    /* FCFS and RR preserve FIFO queue order */
+    return false;
+}
+
+static int select_index_eligible(const WsOrderQueue *q,
+                                 WsSchedAlgo algo,
+                                 double sim_time_sec,
+                                 bool check_backoff) {
+    int best = -1;
+    for (int i = 0; i < q->count; i++) {
+        if (check_backoff && q->items[i].retry_after_sec > sim_time_sec + 1e-6) {
+            continue;
+        }
+        if (best < 0) {
+            best = i;
+            if (algo == WS_ALGO_FCFS || algo == WS_ALGO_RR) {
+                return best;
+            }
+            continue;
+        }
+        if (order_beats(&q->items[i], &q->items[best], algo)) {
+            best = i;
+        }
+    }
+    return best;
 }
 
 bool ws_queue_pop_for_algo(WsOrderQueue *q,
@@ -98,7 +112,11 @@ bool ws_queue_pop_for_algo(WsOrderQueue *q,
         pthread_cond_wait(&q->not_empty, &q->mutex);
     }
 
-    int idx = select_index_for_algo(q, algo);
+    int idx = select_index_eligible(q, algo, 0.0, false);
+    if (idx < 0) {
+        pthread_mutex_unlock(&q->mutex);
+        return false;
+    }
     *out_order = q->items[idx];
     for (int i = idx; i < q->count - 1; i++) {
         q->items[i] = q->items[i + 1];
@@ -108,6 +126,67 @@ bool ws_queue_pop_for_algo(WsOrderQueue *q,
     pthread_cond_broadcast(&q->not_full);
     pthread_mutex_unlock(&q->mutex);
     return true;
+}
+
+bool ws_queue_pop_eligible(WsOrderQueue *q,
+                           WsSchedAlgo algo,
+                           double sim_time_sec,
+                           WsOrder *out_order) {
+    if (!q || !out_order) return false;
+
+    pthread_mutex_lock(&q->mutex);
+    int idx = select_index_eligible(q, algo, sim_time_sec, true);
+    if (idx < 0) {
+        pthread_mutex_unlock(&q->mutex);
+        return false;
+    }
+
+    *out_order = q->items[idx];
+    for (int i = idx; i < q->count - 1; i++) {
+        q->items[i] = q->items[i + 1];
+    }
+    q->count--;
+
+    pthread_cond_broadcast(&q->not_full);
+    pthread_mutex_unlock(&q->mutex);
+    return true;
+}
+
+int ws_queue_snapshot_ordered(WsOrderQueue *q,
+                              WsSchedAlgo algo,
+                              WsOrder *out_orders,
+                              int max_orders) {
+    if (!q || !out_orders || max_orders <= 0) return 0;
+
+    pthread_mutex_lock(&q->mutex);
+    int n = (q->count < max_orders) ? q->count : max_orders;
+    if (n <= 0) {
+        pthread_mutex_unlock(&q->mutex);
+        return 0;
+    }
+
+    /* Copy items then selection-sort into exact dispatch order */
+    for (int i = 0; i < n; i++) {
+        out_orders[i] = q->items[i];
+    }
+    pthread_mutex_unlock(&q->mutex);
+
+    if (algo == WS_ALGO_SJF || algo == WS_ALGO_PRIORITY) {
+        for (int i = 0; i < n - 1; i++) {
+            int best = i;
+            for (int j = i + 1; j < n; j++) {
+                if (order_beats(&out_orders[j], &out_orders[best], algo)) {
+                    best = j;
+                }
+            }
+            if (best != i) {
+                WsOrder tmp = out_orders[i];
+                out_orders[i] = out_orders[best];
+                out_orders[best] = tmp;
+            }
+        }
+    }
+    return n;
 }
 
 void ws_queue_apply_aging(WsOrderQueue *q, uint64_t now_ms) {
@@ -125,6 +204,14 @@ void ws_queue_apply_aging(WsOrderQueue *q, uint64_t now_ms) {
             q->items[i].priority = aged;
         }
     }
+    pthread_mutex_unlock(&q->mutex);
+}
+
+void ws_queue_clear(WsOrderQueue *q) {
+    if (!q) return;
+    pthread_mutex_lock(&q->mutex);
+    q->count = 0;
+    pthread_cond_broadcast(&q->not_full);
     pthread_mutex_unlock(&q->mutex);
 }
 

@@ -15,15 +15,15 @@ static void draw_brand_mark(GtkDrawingArea *area, cairo_t *cr, int width,
                     (height - 32.0 * scale) / 2.0);
     cairo_scale(cr, scale, scale);
 
-    cairo_set_source_rgba(cr, 0.06, 0.72, 0.51, 0.12);
+    cairo_set_source_rgba(cr, 0.0, 0.93, 0.39, 0.12);
     cairo_rectangle(cr, 1, 1, 30, 30);
     cairo_fill_preserve(cr);
-    cairo_set_source_rgba(cr, 0.20, 0.76, 0.62, 0.48);
-    cairo_set_line_width(cr, 1);
+    cairo_set_source_rgba(cr, 0.0, 0.93, 0.39, 0.50);
+    cairo_set_line_width(cr, 1.2);
     cairo_stroke(cr);
 
-    cairo_set_source_rgb(cr, 0.18, 0.86, 0.63);
-    cairo_set_line_width(cr, 1.8);
+    cairo_set_source_rgb(cr, 0.0, 0.93, 0.39);
+    cairo_set_line_width(cr, 2.0);
     cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
     cairo_move_to(cr, 9, 10);
     cairo_line_to(cr, 9, 22);
@@ -37,7 +37,7 @@ static void draw_brand_mark(GtkDrawingArea *area, cairo_t *cr, int width,
     cairo_line_to(cr, 23, 21);
     cairo_stroke(cr);
 
-    cairo_set_source_rgb(cr, 0.38, 0.66, 1.0);
+    cairo_set_source_rgb(cr, 0.02, 0.60, 0.93);
     cairo_set_line_width(cr, 1.8);
     cairo_move_to(cr, 8, 7);
     cairo_curve_to(cr, 13, 3, 21, 4, 25, 8);
@@ -46,7 +46,7 @@ static void draw_brand_mark(GtkDrawingArea *area, cairo_t *cr, int width,
     cairo_line_to(cr, 25, 5);
     cairo_stroke(cr);
 
-    cairo_set_source_rgb(cr, 0.18, 0.86, 0.63);
+    cairo_set_source_rgb(cr, 0.0, 0.93, 0.39);
     cairo_move_to(cr, 24, 25);
     cairo_curve_to(cr, 19, 29, 11, 28, 7, 24);
     cairo_line_to(cr, 5, 24);

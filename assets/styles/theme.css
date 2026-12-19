@@ -1,842 +1,85 @@
-/* WareSync theme — Phase 1 GUI foundation */
+/* ============================================================================
+ * WareSync — MongoDB Atlas Dark Theme (IHCI Typography & Visual Hierarchy)
+ *   Canvas:  #001E2B (Midnight Forest)    Accent: #00ED64 (Leaf Green)
+ *   Panel:   #082430 (Deep Teal Slate)    Hover:  #113747
+ *   Card:    #0C2D3B (Elevated Surface)   Border: #1E3F4E
+ *   Text:    #F9FBFA (Crisp Light)        Muted:  #8FA6B0
+ * ============================================================================ */
 
-@define-color ws-bg #0f1419;
-@define-color ws-surface #1a222c;
-@define-color ws-surface-hover #212b37;
-@define-color ws-border #2a3441;
-@define-color ws-text #e6edf3;
-@define-color ws-muted #8b98a5;
-@define-color ws-accent #10b981;
-@define-color ws-accent-hover #34d399;
-@define-color ws-cyan #22d3ee;
-@define-color ws-blue #60a5fa;
-@define-color ws-danger #ef4444;
+@define-color ws-bg #001E2B;
+@define-color ws-inset #00151F;
+@define-color ws-panel #082430;
+@define-color ws-surface #0C2D3B;
+@define-color ws-surface-hover #113747;
+@define-color ws-border #1E3F4E;
+@define-color ws-border-strong #2C5568;
+@define-color ws-text #F9FBFA;
+@define-color ws-secondary #C1D1D7;
+@define-color ws-muted #8FA6B0;
+@define-color ws-accent #00ED64;
+@define-color ws-accent-hover #1DF578;
+@define-color ws-accent-dark #00684A;
+@define-color ws-cyan #0498EC;
+@define-color ws-blue #5BC0FF;
+@define-color ws-amber #FFC010;
+@define-color ws-danger #FF4C4C;
 
-.ws-window {
-    background-color: @ws-bg;
-    color: @ws-text;
-}
-
-.ws-header {
-    background: @ws-surface;
-    border-bottom: 1px solid @ws-border;
-    padding: 12px 24px;
-    min-height: 62px;
-}
-
-.ws-header-title {
-    font-weight: 700;
-    font-size: 15px;
-    color: @ws-text;
-    letter-spacing: 0.3px;
-}
-
-.ws-header-page {
-    font-size: 13px;
-    color: @ws-muted;
-    padding-left: 14px;
-    border-left: 1px solid #374047;
-    margin-left: 14px;
-}
-
-.ws-logo {
-    color: #10b981;
-    background: rgba(16, 185, 129, 0.12);
-    border: 1px solid rgba(16, 185, 129, 0.35);
-    border-radius: 10px;
-    padding: 6px;
-    margin-right: 6px;
-}
-
-.ws-brand-mark {
-    min-width: 32px;
-    min-height: 32px;
-}
-
-.ws-header-icon {
-    color: #9aa7af;
-    background: transparent;
-    border: none;
-    border-radius: 10px;
-    padding: 0;
-    min-width: 40px;
-    min-height: 40px;
-    margin: 0 2px 0 8px;
-}
-
-.ws-header-icon:hover {
-    color: @ws-text;
-    background: @ws-surface-hover;
-}
-
-.ws-header-icon:focus-visible {
-    box-shadow: 0 0 0 2px @ws-bg, 0 0 0 4px rgba(16, 185, 129, 0.55);
-}
-
-.ws-profile {
-    color: @ws-text;
-    background: @ws-surface;
-    border: 1px solid @ws-border;
-    border-radius: 20px;
-    padding: 5px 12px 5px 6px;
-    margin-left: 2px;
-    min-height: 40px;
-}
-
-.ws-profile:hover {
-    background: @ws-surface-hover;
-}
-
-.ws-profile-avatar {
-    color: #06241a;
-    background: @ws-accent;
-    border-radius: 999px;
-    min-width: 28px;
-    min-height: 28px;
-    font-weight: 700;
-    font-size: 12px;
-}
-
-.ws-sidebar {
-    background: @ws-bg;
-    border-right: 1px solid @ws-border;
-    padding: 18px 10px;
-    min-width: 210px;
-}
-
-.ws-sidebar-section {
-    color: @ws-muted;
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1.4px;
-    padding: 4px 14px 10px 14px;
-}
-
-.ws-nav-button {
-    background: transparent;
-    color: @ws-muted;
-    border: 0 solid transparent;
-    border-left-width: 3px;
-    border-radius: 10px;
-    padding: 10px 12px 10px 9px;
-    margin: 2px 0;
-    min-height: 42px;
-    transition: background-color 120ms ease, color 120ms ease,
-                border-color 120ms ease, padding-left 150ms ease;
-}
-
-.ws-nav-button label {
-    font-size: 14px;
-    font-weight: 500;
-}
-
-.ws-nav-button:checked label {
-    font-weight: 700;
-}
-
-.ws-nav-button:hover {
-    background: rgba(255, 255, 255, 0.05);
-    color: @ws-text;
-    padding-left: 11px;
-}
-
-.ws-nav-button:active {
-    background: rgba(16, 185, 129, 0.14);
-}
-
-.ws-nav-button:checked,
-.ws-nav-button.active {
-    background: rgba(16, 185, 129, 0.12);
-    color: @ws-text;
-    border-left-color: @ws-accent;
-    padding-left: 9px;
-}
-
-.ws-nav-button:checked:hover {
-    padding-left: 11px;
-}
-
-.ws-nav-button:focus-visible {
-    box-shadow: 0 0 0 2px @ws-bg, 0 0 0 4px rgba(16, 185, 129, 0.55);
-}
-
-.ws-nav-icon {
-    opacity: 0.9;
-    margin-right: 12px;
-    min-width: 20px;
-    min-height: 20px;
-}
-
-.ws-nav-button:checked .ws-nav-icon,
-.ws-nav-button.active .ws-nav-icon {
-    opacity: 1;
-}
-
-.ws-nav-button:hover .ws-nav-icon {
-    opacity: 1;
-}
-
-.ws-content {
-    background: @ws-bg;
-    padding: 30px 34px;
-}
-
-.ws-page-title {
-    font-size: 27px;
-    font-weight: 700;
-    color: #ffffff;
-    margin-bottom: 6px;
-}
-
-.ws-page-subtitle {
-    font-size: 14px;
-    color: #8f9da6;
-    margin-bottom: 26px;
-}
-
-.ws-card {
-    background: #1b2227;
-    border: 1px solid #2e383f;
-    border-radius: 16px;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
-    padding: 34px;
-}
-
-.ws-empty-icon {
-    color: #10b981;
-    background: rgba(16, 185, 129, 0.1);
-    border: 1px solid rgba(16, 185, 129, 0.25);
-    border-radius: 24px;
-    min-width: 72px;
-    min-height: 72px;
-    margin-bottom: 18px;
-}
-
-.ws-empty-title {
-    font-size: 18px;
-    font-weight: 650;
-    color: #eef3f6;
-    margin-bottom: 8px;
-}
-
-.ws-empty-desc {
-    font-size: 14px;
-    color: #93a0a9;
-}
-
-.ws-accent-bar {
-    background: linear-gradient(90deg, #10b981, #3b82f6);
-    border-radius: 999px;
-    min-height: 3px;
-    margin-top: 26px;
-    opacity: 0.72;
-}
-
-.ws-status-dot {
-    color: @ws-accent-hover;
-    font-size: 9px;
-    line-height: 1;
-}
-
-@keyframes ws-pulse {
-    0% { opacity: 1; }
-    50% { opacity: 0.48; }
-    100% { opacity: 1; }
-}
-
-.ws-live-dot {
-    animation: ws-pulse 1.8s ease-in-out infinite;
-}
-
-.ws-header-live {
-    background: rgba(16, 185, 129, 0.08);
-    border: 1px solid rgba(16, 185, 129, 0.34);
-    border-radius: 999px;
-    padding: 6px 10px;
-}
-
-.ws-live-label {
-    color: #b7d5ca;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1px;
-}
-
+/* Global Base */
+.ws-window,
+.ws-pipeline-root,
 .ws-welcome,
 .ws-selection {
-    background-color: #111619;
-    color: #f5f7f8;
-}
-
-.ws-welcome-top {
-    background: #0d1215;
-    border-bottom: 1px solid #222e33;
-    padding: 16px 44px;
-    min-height: 66px;
-}
-
-.ws-welcome-top-brand {
-    font-size: 12px;
-    font-weight: 800;
-    letter-spacing: 3px;
-    color: #f2f7f8;
-}
-
-.ws-welcome-top-meta {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1.8px;
-    color: #6f8189;
-}
-
-.ws-welcome-body {
-    padding: 32px 44px 28px 44px;
-}
-
-.ws-welcome-copy {
-    min-width: 390px;
-}
-
-.ws-welcome-eyebrow {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 2.8px;
-    color: #10b981;
-    margin-bottom: 20px;
-}
-
-.ws-welcome-title {
-    font-size: 58px;
-    font-weight: 800;
-    letter-spacing: 6px;
-    color: #ffffff;
-    margin-bottom: 10px;
-}
-
-.ws-welcome-tagline {
-    font-size: 21px;
-    font-weight: 600;
-    color: #d7e3e8;
-    margin-bottom: 18px;
-}
-
-.ws-welcome-description {
-    font-size: 14px;
-    color: #8f9da5;
-}
-
-.ws-welcome-chip {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1.2px;
-    color: #a9b7be;
-    background: rgba(255, 255, 255, 0.04);
-    border: 1px solid #2b373d;
-    border-radius: 999px;
-    padding: 7px 12px;
-    transition: background-color 140ms ease, border-color 140ms ease,
-                color 140ms ease, box-shadow 140ms ease;
-}
-
-.ws-welcome-chip:first-child {
-    color: #7fe0b8;
-    border-color: rgba(16, 185, 129, 0.35);
-    background: rgba(16, 185, 129, 0.08);
-}
-
-.ws-welcome-chip:hover {
-    color: #e7f6f0;
-    border-color: rgba(52, 211, 153, 0.62);
-    background: rgba(16, 185, 129, 0.13);
-}
-
-.ws-welcome-chip:focus-visible {
-    border-color: #34d399;
-    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.30);
-}
-
-.ws-illustration-frame {
-    background: #0c1215;
-    border: 1px solid #223137;
-    border-radius: 22px;
-    padding: 10px;
-    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.32);
-    min-width: 320px;
-    min-height: 370px;
-}
-
-.ws-welcome-illustration {
-    border-radius: 14px;
-}
-
-.ws-welcome-footer {
-    background: #0d1215;
-    border-top: 1px solid #222e33;
-    padding: 18px 44px;
-    min-height: 78px;
-}
-
-.ws-hint-dot {
-    color: #10b981;
-    font-size: 11px;
-}
-
-.ws-key-hint {
-    font-size: 11px;
-    font-weight: 700;
-    letter-spacing: 1.9px;
-    color: #a0afb6;
-}
-
-.ws-continue-button {
-    background: #10b981;
-    color: #06241a;
-    border: 1px solid rgba(52, 211, 153, 0.38);
-    border-radius: 10px;
-    padding: 12px 22px;
-    min-width: 156px;
-    box-shadow: 0 8px 22px rgba(16, 185, 129, 0.18);
-    transition: background-color 140ms ease, border-color 140ms ease,
-                box-shadow 140ms ease;
-}
-
-.ws-continue-button label {
-    font-size: 14px;
-    font-weight: 700;
-}
-
-.ws-continue-button:hover {
-    background: #34d399;
-    border-color: #69e8b3;
-    box-shadow: 0 10px 26px rgba(16, 185, 129, 0.28);
-}
-
-.ws-continue-button:active {
-    background: #059669;
-    border-color: #059669;
-    box-shadow: none;
-}
-
-.ws-continue-button:focus-visible {
-    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.42),
-                0 10px 26px rgba(16, 185, 129, 0.22);
-}
-
-.ws-selection-body {
-    padding: 38px 48px 28px 48px;
-}
-
-.ws-selection-heading {
-    font-size: 34px;
-    font-weight: 700;
-    color: #ffffff;
-}
-
-.ws-selection-subtitle {
-    font-size: 15px;
-    color: #93a0a9;
-    margin-top: 8px;
-}
-
-.ws-selection-cards {
-    min-width: 640px;
-}
-
-.ws-selection-footer {
-    padding: 12px 44px 24px 44px;
-}
-
-.ws-selection-hint {
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1.6px;
-    color: #91a1a8;
-}
-
-.ws-choice-card {
-    background: #192125;
-    border: 1px solid #2d3a40;
-    border-radius: 20px;
-    padding: 24px;
-    min-width: 300px;
-    min-height: 220px;
-    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
-    transition: background-color 140ms ease, border-color 140ms ease,
-                box-shadow 140ms ease;
-}
-
-.ws-choice-inner {
-    min-width: 250px;
-}
-
-.ws-choice-icon {
-    color: #10b981;
-    background: rgba(16, 185, 129, 0.12);
-    border: 1px solid rgba(16, 185, 129, 0.3);
-    border-radius: 14px;
-    padding: 12px;
-    min-width: 52px;
-    min-height: 52px;
-}
-
-.ws-choice-label {
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 1.8px;
-    color: #10b981;
-}
-
-.ws-choice-title {
-    font-size: 22px;
-    font-weight: 700;
-    color: #f5f8f9;
-}
-
-.ws-choice-description {
-    font-size: 14px;
-    color: #94a2ab;
-}
-
-.ws-choice-footer {
-    padding-top: 4px;
-}
-
-.ws-choice-cta {
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 1.6px;
-    color: #91a1a8;
-}
-
-.ws-choice-arrow {
-    color: #10b981;
-}
-
-.ws-choice-load .ws-choice-icon {
-    color: #60a5fa;
-    background: rgba(59, 130, 246, 0.12);
-    border-color: rgba(59, 130, 246, 0.3);
-}
-
-.ws-choice-load .ws-choice-label {
-    color: #60a5fa;
-}
-
-.ws-choice-load .ws-choice-arrow {
-    color: #60a5fa;
-}
-
-.ws-choice-card:hover {
-    background: #202b30;
-    border-color: #3b4d54;
-    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.32);
-}
-
-.ws-choice-card:hover .ws-choice-arrow {
-    margin-right: -3px;
-}
-
-.ws-choice-meta {
-    color: #9eacb2;
-    font-size: 11px;
-    letter-spacing: 0.2px;
-}
-
-.ws-choice-create:hover {
-    border-color: rgba(16, 185, 129, 0.6);
-}
-
-.ws-choice-load:hover {
-    border-color: rgba(96, 165, 250, 0.6);
-}
-
-.ws-choice-card:active {
-    background: #26343a;
-}
-
-.ws-choice-card:focus-visible {
-    border-color: #10b981;
-    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.34),
-                0 18px 40px rgba(0, 0, 0, 0.32);
-}
-
-.ws-choice-load:focus-visible {
-    border-color: #60a5fa;
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.34),
-                0 18px 40px rgba(0, 0, 0, 0.32);
-}
-
-.alert-dialog,
-dialog {
-    background-color: #192125;
-    color: #f5f7f8;
-    border: 1px solid #34434a;
-    border-radius: 16px;
-}
-
-.alert-dialog label,
-dialog label {
-    color: #e8eef1;
-}
-
-.alert-dialog headerbar,
-dialog headerbar {
-    background: #1d282d;
-    border-bottom: 1px solid #2d3a40;
-    box-shadow: none;
-}
-
-.alert-dialog button,
-dialog button {
-    background: #10b981;
-    color: #06241a;
-    border: none;
-    border-radius: 8px;
-    padding: 8px 16px;
-}
-
-.alert-dialog button:hover,
-dialog button:hover {
-    background: #34d399;
-}
-
-.ws-card-heading {
-    color: #e8f0f2;
-    font-size: 15px;
-    font-weight: 700;
-}
-
-.ws-order-table-header {
-    border-bottom: 1px solid @ws-border;
-    padding: 6px 10px 9px;
-}
-
-.ws-table-heading {
-    color: @ws-muted;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 0.8px;
-}
-
-.ws-order-row {
-    min-height: 40px;
-    padding: 6px 8px;
-    border-bottom: 1px solid rgba(42, 52, 65, 0.62);
-    transition: background-color 120ms ease;
-}
-
-.ws-order-row:hover {
-    background: @ws-surface-hover;
-}
-
-.ws-order-state {
-    color: #b4c3c6;
-    font-size: 11px;
-}
-
-.ws-filter-row {
-    padding: 2px 0 8px;
-}
-
-.ws-filter-pill {
-    background: #172125;
-    border: 1px solid #344247;
-    border-radius: 999px;
-    color: #aebcc0;
-    font-size: 11px;
-    padding: 5px 12px;
-    min-height: 28px;
-    transition: background-color 120ms ease, border-color 120ms ease;
-}
-
-.ws-filter-pill:hover {
-    background: #233136;
-    border-color: #506168;
-}
-
-.ws-filter-pill:checked {
-    background: rgba(16, 185, 129, 0.16);
-    border-color: rgba(52, 211, 153, 0.65);
-    color: #bff5df;
-}
-
-.ws-empty-history {
-    color: #a5b4b9;
-    font-size: 13px;
-    padding: 20px;
-}
-
-.ws-mode-badge {
-    border: 1px solid;
-    border-radius: 999px;
-    font-size: 10px;
-    font-weight: 800;
-    letter-spacing: 0.7px;
-    padding: 6px 10px;
-}
-
-.ws-mode-safe {
-    background: rgba(16, 185, 129, 0.12);
-    border-color: rgba(52, 211, 153, 0.45);
-    color: #9ce8c8;
-}
-
-.ws-mode-demo {
-    background: rgba(96, 165, 250, 0.12);
-    border-color: rgba(96, 165, 250, 0.45);
-    color: #b4d2ff;
-}
-
-.ws-mode-alert {
-    background: rgba(248, 113, 113, 0.12);
-    border-color: rgba(248, 113, 113, 0.5);
-    color: #ffb4ad;
-}
-
-.ws-deadlock-description {
-    color: #c1cdd0;
+    background-color: @ws-bg;
+    color: @ws-text;
+    font-family: "Segoe UI", "Inter", "Noto Sans", sans-serif;
     font-size: 13px;
 }
 
-.ws-snapshot-toast {
-    background: rgba(16, 185, 129, 0.12);
-    border: 1px solid rgba(52, 211, 153, 0.35);
+/* Scrollbars — ultra subtle Atlas style */
+scrollbar slider {
+    background-color: rgba(143, 166, 176, 0.25);
     border-radius: 999px;
-    color: #a8edcf;
-    padding: 5px 10px;
+    min-width: 6px;
+    min-height: 6px;
 }
 
-.ws-workspace-footer {
-    background: @ws-surface;
-    border-top: 1px solid @ws-border;
-    padding: 8px 18px;
-    min-height: 56px;
+scrollbar slider:hover {
+    background-color: rgba(0, 237, 100, 0.45);
 }
 
-.ws-stat-tile {
-    background: #1b2428;
-    border: 1px solid #2e3b40;
-    border-radius: 12px;
-    padding: 14px 16px;
-    min-width: 130px;
-}
-
-.ws-stat-caption {
-    color: #82939a;
-    font-size: 10px;
-    font-weight: 700;
-    letter-spacing: 1px;
-}
-
-.ws-stat-value {
-    color: #f3f8f8;
-    font-size: 20px;
-    font-weight: 700;
-}
-
-.ws-overview-warehouse {
-    color: #c8d6d9;
-    font-size: 14px;
-    font-weight: 600;
-    margin-bottom: 4px;
-}
-
-.ws-floor-view {
-    background: #0e1719;
-    border: 1px solid #2b3b3d;
-    border-radius: 12px;
-}
-
-.ws-data-list {
+scrollbar trough {
     background: transparent;
 }
 
-.ws-data-list row {
-    background: #172024;
-    border-bottom: 1px solid #29363b;
-    color: #d3dddf;
-    padding: 9px 12px;
+/* Focus Ring — accessible keyboard clarity */
+button:focus-visible,
+entry:focus-visible,
+spinbutton:focus-visible {
+    outline: 2px solid @ws-accent;
+    outline-offset: 2px;
 }
 
-.ws-data-list row:hover {
-    background: #202c30;
+/* Brand Mark */
+.ws-brand-mark {
+    min-width: 30px;
+    min-height: 30px;
 }
 
-.ws-list-row {
-    font-size: 12px;
-}
-
-.ws-action-button {
-    background: #202b30;
-    border: 1px solid #344349;
-    border-radius: 9px;
-    color: #e9f2f2;
-    padding: 9px 14px;
-}
-
-.ws-action-button:hover {
-    background: #2a393e;
-    border-color: #10b981;
-}
-
-.ws-action-button:focus-visible {
-    border-color: #10b981;
-    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.3);
-}
-
-.ws-status {
-    color: #82d9b6;
-    font-size: 12px;
-    min-height: 18px;
-}
-
-.ws-status-error {
-    color: #ff9a91;
-}
-
-.ws-deadlock-state {
-    color: #aab8bd;
-    font-size: 13px;
-}
-
-.ws-inline-label {
-    color: #9aa8ad;
-    font-size: 12px;
-}
-
-.ws-dialog-content {
-    padding: 24px;
-}
-
-.ws-footer-status {
-    color: @ws-muted;
-    font-size: 13px;
-    font-weight: 500;
-}
-
+/* Shared Buttons (Fitts's Law: generous 34-38px targets) */
 .ws-button {
-    min-height: 38px;
-    padding: 8px 14px;
     border-radius: 8px;
-    font-size: 14px;
+    padding: 7px 14px;
+    min-height: 34px;
+    font-size: 13px;
     font-weight: 600;
-    transition: background-color 140ms ease, color 140ms ease,
-                border-color 140ms ease, box-shadow 140ms ease,
-                opacity 140ms ease;
-}
-
-.ws-button:focus-visible {
-    box-shadow: 0 0 0 2px @ws-bg, 0 0 0 4px rgba(16, 185, 129, 0.58);
-}
-
-.ws-button:disabled {
-    opacity: 0.4;
+    transition: background-color 140ms ease, border-color 140ms ease;
 }
 
 .ws-button-primary {
-    color: #06241a;
     background: @ws-accent;
+    color: #001E2B;
     border: 1px solid @ws-accent;
+    font-weight: 700;
 }
 
 .ws-button-primary:hover {
@@ -844,194 +87,958 @@ dialog button:hover {
     border-color: @ws-accent-hover;
 }
 
-.ws-button-primary:active {
-    background: #059669;
-    border-color: #059669;
+.ws-button-primary:disabled {
+    background: rgba(0, 237, 100, 0.25);
+    color: #8FA6B0;
+    border-color: transparent;
 }
 
-.ws-button-secondary {
-    color: @ws-text;
-    background: @ws-surface;
-    border: 1px solid @ws-border;
-}
-
-.ws-button-secondary:hover {
-    background: @ws-surface-hover;
-    border-color: #465466;
-}
-
-.ws-button-ghost {
-    color: @ws-text;
-    background: transparent;
-    border: 1px solid transparent;
-}
-
-.ws-button-ghost:hover {
-    background: rgba(255, 255, 255, 0.06);
-}
-
-.ws-button-danger {
-    color: @ws-danger;
-    background: transparent;
-    border: 1px solid rgba(239, 68, 68, 0.56);
-}
-
-.ws-button-danger:hover {
-    color: #ffffff;
-    background: @ws-danger;
-    border-color: @ws-danger;
-}
-
-.ws-orders-card-frame entry,
-.ws-orders-card-frame spinbutton,
-.ws-orders-card-frame dropdown {
-    min-height: 38px;
-    padding: 0 10px;
-    color: @ws-text;
-    background: @ws-surface;
-    border: 1px solid @ws-border;
-    border-radius: 8px;
-}
-
-.ws-orders-card-frame entry:focus,
-.ws-orders-card-frame spinbutton:focus,
-.ws-orders-card-frame dropdown:focus {
-    border-color: @ws-accent;
-    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
-}
-
-.ws-orders-card-frame spinbutton entry {
-    min-height: 34px;
-    padding: 0 6px;
-    background: transparent;
-    border: 0;
-}
-
-.ws-orders-card-frame spinbutton button {
-    min-width: 28px;
-    min-height: 34px;
-    padding: 0 5px;
-    color: @ws-muted;
-    background: transparent;
-    border: 0;
-    border-left: 1px solid @ws-border;
-    border-radius: 0;
-}
-
-.ws-orders-card-frame spinbutton button:hover {
-    color: @ws-text;
-    background: @ws-surface-hover;
-}
-
-.ws-orders-card-frame dropdown button {
-    min-height: 36px;
-    padding: 0 8px;
-    color: @ws-text;
-    background: transparent;
-    border: 0;
-    border-radius: 7px;
-}
-
-.ws-orders-card-frame dropdown button:hover {
-    background: @ws-surface-hover;
-}
-
-.ws-input-invalid,
-.ws-orders-card-frame .ws-input-invalid:focus {
-    border-color: @ws-danger;
-    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18);
-}
-
-.ws-order-field-label {
-    color: @ws-muted;
-    font-size: 12px;
-    font-weight: 600;
-}
-
-.ws-order-field-hint {
-    color: @ws-muted;
-    font-size: 11px;
-}
-
-.ws-validation-error {
-    color: @ws-danger;
-    font-size: 11px;
-}
-
-.ws-orders-card-frame {
-    background: transparent;
-    border: none;
-    box-shadow: none;
-}
-
-.ws-orders-card-frame .ws-card {
-    padding: 24px;
-    color: @ws-text;
-    background: @ws-surface;
-    border: 1px solid @ws-border;
-    border-radius: 12px;
-    box-shadow: none;
-}
-
-.ws-orders-card-frame .ws-card-heading {
-    color: @ws-text;
-}
-
-.ws-order-cell {
-    color: @ws-text;
-    font-size: 12px;
-}
-
-.ws-order-live-config {
-    color: @ws-cyan;
-    font-size: 11px;
-    font-weight: 600;
-}
-
-.ws-order-status {
-    padding: 3px 7px;
-    border-radius: 999px;
-    font-size: 10px;
+.ws-button-outline-green {
+    background: rgba(0, 237, 100, 0.10);
+    color: @ws-accent;
+    border: 1px solid rgba(0, 237, 100, 0.45);
     font-weight: 700;
 }
 
-.ws-order-status-pending {
-    color: #fbbf24;
-    background: rgba(245, 158, 11, 0.14);
+.ws-button-outline-green:hover {
+    background: rgba(0, 237, 100, 0.20);
+    border-color: @ws-accent;
 }
 
-.ws-order-status-active {
-    color: @ws-cyan;
-    background: rgba(34, 211, 238, 0.12);
+.ws-button-ghost {
+    background: @ws-surface;
+    color: @ws-text;
+    border: 1px solid @ws-border;
 }
 
-.ws-order-status-completed {
-    color: @ws-accent-hover;
-    background: rgba(16, 185, 129, 0.14);
+.ws-button-ghost:hover {
+    background: @ws-surface-hover;
+    border-color: @ws-border-strong;
 }
 
-.ws-order-status-failed {
-    color: @ws-danger;
-    background: rgba(239, 68, 68, 0.14);
+.ws-button-danger {
+    background: rgba(255, 76, 76, 0.14);
+    color: #FF8A8A;
+    border: 1px solid rgba(255, 76, 76, 0.42);
 }
 
-.ws-orders-empty {
-    padding: 22px;
+.ws-button-danger:hover {
+    background: rgba(255, 76, 76, 0.24);
 }
 
-.ws-orders-empty .ws-empty-title {
-    margin-bottom: 0;
+/* Form Inputs — clean dark Atlas wells */
+entry,
+spinbutton {
+    background: @ws-inset;
+    color: @ws-text;
+    border: 1px solid @ws-border;
+    border-radius: 7px;
+    padding: 4px 8px;
+    min-height: 34px;
+    font-size: 13px;
 }
 
-.ws-orders-empty .ws-empty-desc {
-    color: @ws-muted;
+entry:focus,
+spinbutton:focus-within {
+    border-color: @ws-accent;
 }
 
-.ws-orders-page-title {
-    font-size: 22px;
+dropdown > button {
+    background: @ws-inset;
+    color: @ws-text;
+    border: 1px solid @ws-border;
+    border-radius: 7px;
+    padding: 4px 10px;
+    min-height: 34px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+dropdown > button:hover {
+    border-color: @ws-border-strong;
+    background: #06212C;
+}
+
+popover.background > contents {
+    background: @ws-surface;
+    color: @ws-text;
+    border: 1px solid @ws-border-strong;
+    border-radius: 10px;
+    padding: 4px;
+}
+
+/* Check / Radio buttons */
+checkbutton {
+    color: @ws-secondary;
+    font-size: 13px;
+}
+
+checkbutton check,
+checkbutton radio {
+    background: @ws-inset;
+    border: 1px solid @ws-border-strong;
+}
+
+checkbutton:checked check,
+checkbutton:checked radio {
+    background: @ws-accent;
+    border-color: @ws-accent;
+    color: #001E2B;
+}
+
+/* Scale / Speed Slider */
+scale trough {
+    background: @ws-inset;
+    border: 1px solid @ws-border;
+    border-radius: 999px;
+    min-height: 6px;
+}
+
+scale highlight {
+    background: @ws-accent;
+    border-radius: 999px;
+}
+
+scale slider {
+    background: @ws-text;
+    border: 2px solid @ws-accent;
+    border-radius: 999px;
+    min-width: 14px;
+    min-height: 14px;
+    margin: -5px 0;
+}
+
+/* ============================================================================
+ * Slim Top Header Bar (58px Atlas Navigation)
+ * ============================================================================ */
+
+.ws-pipe-header {
+    background: #001822;
+    border-bottom: 1px solid @ws-border;
+    padding: 8px 16px;
+    min-height: 58px;
+}
+
+.ws-pipe-brand {
+    font-weight: 800;
+    font-size: 16px;
+    color: @ws-text;
+    letter-spacing: 0.2px;
+    margin-right: 4px;
+}
+
+.ws-hdr-pill {
+    background: @ws-panel;
+    border: 1px solid @ws-border;
+    border-radius: 8px;
+    padding: 6px 12px;
+    min-height: 34px;
+    color: @ws-text;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.ws-hdr-pill:hover {
+    background: @ws-surface-hover;
+    border-color: @ws-border-strong;
+}
+
+.ws-wh-name {
+    font-weight: 700;
+    font-size: 13px;
     color: @ws-text;
 }
 
-.ws-orders-page-subtitle {
+.ws-hdr-badge {
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    background: rgba(4, 152, 236, 0.14);
+    color: #67C8FF;
+    border: 1px solid rgba(4, 152, 236, 0.38);
+}
+
+.ws-badge-on {
+    background: rgba(0, 237, 100, 0.14);
+    color: @ws-accent;
+    border-color: rgba(0, 237, 100, 0.42);
+}
+
+.ws-badge-off {
+    background: rgba(255, 192, 16, 0.16);
+    color: #FFD14D;
+    border-color: rgba(255, 192, 16, 0.48);
+}
+
+.ws-clock-pill {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: @ws-text;
+    background: @ws-inset;
+    border: 1px solid @ws-border;
+    border-radius: 8px;
+    padding: 6px 11px;
+}
+
+.ws-speed-box {
+    background: @ws-inset;
+    border: 1px solid @ws-border;
+    border-radius: 8px;
+    padding: 2px 10px;
+    min-height: 34px;
+}
+
+.ws-speed-val {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: @ws-accent;
+}
+
+.ws-btn-mini {
+    background: @ws-surface;
+    color: @ws-text;
+    border: 1px solid @ws-border;
+    border-radius: 7px;
+    padding: 5px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    min-height: 34px;
+}
+
+.ws-btn-mini:hover {
+    background: @ws-surface-hover;
+    border-color: @ws-border-strong;
+}
+
+.ws-btn-mini-primary {
+    background: @ws-accent;
+    color: #001E2B;
+    border: 1px solid @ws-accent;
+    border-radius: 7px;
+    padding: 5px 14px;
+    font-size: 13px;
+    font-weight: 800;
+    min-height: 34px;
+}
+
+.ws-btn-mini-primary:hover {
+    background: @ws-accent-hover;
+}
+
+.ws-btn-mini-danger {
+    background: rgba(255, 76, 76, 0.16);
+    color: #FF9494;
+    border: 1px solid rgba(255, 76, 76, 0.42);
+    border-radius: 7px;
+    padding: 4px 10px;
+    font-size: 14px;
+    font-weight: 700;
+    min-height: 34px;
+}
+
+.ws-btn-mini-danger:hover {
+    background: rgba(255, 76, 76, 0.28);
+}
+
+/* ============================================================================
+ * High-Contrast Red Deadlock Alert Banner
+ * ============================================================================ */
+
+.ws-deadlock-banner {
+    background: #5C1414;
+    border-top: 2px solid @ws-danger;
+    border-bottom: 2px solid @ws-danger;
+    padding: 10px 18px;
+}
+
+.ws-deadlock-title {
+    color: #FFFFFF;
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 0.2px;
+}
+
+.ws-deadlock-chain {
+    color: #FFD1D1;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.ws-btn-resolve {
+    background: @ws-danger;
+    color: #FFFFFF;
+    border: 1px solid #FF9A9A;
+    border-radius: 8px;
+    padding: 8px 18px;
+    font-weight: 800;
+    font-size: 13px;
+    min-height: 36px;
+}
+
+.ws-btn-resolve:hover {
+    background: #E03636;
+}
+
+/* ============================================================================
+ * Main 4-Column Pipeline Canvas (Atlas Cards & Clean Breathing Room)
+ * ============================================================================ */
+
+.ws-pipeline-canvas {
+    padding: 14px 16px;
+    background: @ws-bg;
+}
+
+.ws-pipe-col {
+    background: @ws-panel;
+    border: 1px solid @ws-border;
+    border-radius: 12px;
+    padding: 12px;
+}
+
+.ws-pipe-arena {
+    background: #061E29;
+    border-color: @ws-border-strong;
+}
+
+.ws-col-title {
+    color: @ws-text;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.1px;
+}
+
+.ws-col-count {
+    background: @ws-surface-hover;
+    color: @ws-secondary;
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.ws-col-sub {
     color: @ws-muted;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.ws-section-kicker {
+    color: @ws-muted;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    margin-top: 4px;
+}
+
+.ws-panel-card {
+    background: @ws-surface;
+    border: 1px solid @ws-border;
+    border-radius: 10px;
+    padding: 12px;
+}
+
+.ws-col-scroll {
+    background: transparent;
+}
+
+.ws-intake-row {
+    margin: 0;
+}
+
+.ws-compact-dd > button,
+.ws-compact-spin {
+    font-size: 13px;
+    min-height: 34px;
+}
+
+.ws-helper-muted {
+    color: @ws-muted;
+    font-size: 12px;
+}
+
+.ws-warn-amber {
+    color: #FFD14D;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ws-warn-error {
+    color: #FF8A8A;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.ws-warn-ok {
+    color: @ws-accent;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ws-empty-hint {
+    color: @ws-muted;
+    font-size: 13px;
+    padding: 8px 4px;
+}
+
+/* Queue & Scheduled Cards */
+.ws-queue-card,
+.ws-sched-card,
+.ws-inv-card {
+    background: @ws-surface;
+    border: 1px solid @ws-border;
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+
+.ws-queue-next {
+    border-left: 3px solid @ws-accent;
+    background: #0E3444;
+}
+
+.ws-sched-card {
+    background: #07222E;
+    border: 1px dashed @ws-border-strong;
+}
+
+.ws-card-id {
+    font-size: 14px;
+    font-weight: 700;
+    color: @ws-text;
+}
+
+.ws-card-meta {
+    font-size: 12px;
+    color: @ws-muted;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+}
+
+.ws-prio-pill {
+    background: @ws-inset;
+    color: @ws-secondary;
+    border: 1px solid @ws-border;
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.ws-card-items {
+    font-size: 13px;
+    color: @ws-secondary;
+}
+
+.ws-eta-badge {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: #67C8FF;
+}
+
+/* Hero Robot Fulfillment Cards */
+.ws-robot-card {
+    background: @ws-surface;
+    border: 1px solid @ws-border;
+    border-radius: 12px;
+    padding: 14px 16px;
+}
+
+.ws-card-deadlock {
+    border: 2px solid @ws-danger;
+    background: #3A1418;
+}
+
+.ws-robot-id {
+    font-size: 16px;
+    font-weight: 800;
+    color: @ws-text;
+}
+
+.ws-robot-rate {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    color: @ws-muted;
+    margin-left: 6px;
+}
+
+.ws-state-badge {
+    border-radius: 999px;
+    padding: 3px 11px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+}
+
+.ws-rstate-idle {
+    background: rgba(143, 166, 176, 0.14);
+    color: @ws-muted;
+    border: 1px solid rgba(143, 166, 176, 0.28);
+}
+
+.ws-rstate-lock {
+    background: rgba(4, 152, 236, 0.16);
+    color: #67C8FF;
+    border: 1px solid rgba(4, 152, 236, 0.42);
+}
+
+.ws-rstate-picking {
+    background: rgba(0, 237, 100, 0.16);
+    color: @ws-accent;
+    border: 1px solid rgba(0, 237, 100, 0.48);
+}
+
+.ws-rstate-packing {
+    background: rgba(4, 152, 236, 0.18);
+    color: #8CD6FF;
+    border: 1px solid rgba(91, 192, 255, 0.48);
+}
+
+.ws-rstate-blocked {
+    background: rgba(255, 192, 16, 0.18);
+    color: #FFD14D;
+    border: 1px solid rgba(255, 192, 16, 0.52);
+}
+
+.ws-rstate-deadlock {
+    background: @ws-danger;
+    color: #FFFFFF;
+    border: 1px solid #FF9A9A;
+}
+
+.ws-rstate-failed {
+    background: rgba(255, 76, 76, 0.20);
+    color: #FF9494;
+    border: 1px solid rgba(255, 76, 76, 0.52);
+}
+
+.ws-pbar trough,
+.ws-pbar-danger trough {
+    min-height: 8px;
+    border-radius: 999px;
+    background: @ws-inset;
+}
+
+.ws-pbar progress {
+    min-height: 8px;
+    border-radius: 999px;
+    background: @ws-accent;
+}
+
+.ws-pbar-danger progress {
+    min-height: 8px;
+    border-radius: 999px;
+    background: @ws-danger;
+}
+
+.ws-locks-row {
+    margin-top: 2px;
+}
+
+.ws-chip-held,
+.ws-chip-wait,
+.ws-chip-deadlock,
+.ws-chip-low {
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.ws-chip-held {
+    background: rgba(0, 237, 100, 0.14);
+    color: @ws-accent;
+    border: 1px solid rgba(0, 237, 100, 0.36);
+}
+
+.ws-chip-wait {
+    background: rgba(255, 192, 16, 0.16);
+    color: #FFD14D;
+    border: 1px solid rgba(255, 192, 16, 0.44);
+}
+
+.ws-chip-deadlock {
+    background: @ws-danger;
+    color: #FFFFFF;
+    border: 1px solid #FF9A9A;
+}
+
+.ws-chip-low {
+    background: rgba(255, 192, 16, 0.18);
+    color: #FFD14D;
+    border: 1px solid rgba(255, 192, 16, 0.50);
+}
+
+.ws-chip-info {
+    color: #67C8FF;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* Inventory Dock */
+.ws-inv-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: @ws-text;
+}
+
+.ws-inv-avail {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 14px;
+    font-weight: 800;
+    color: @ws-accent;
+}
+
+.ws-inv-avail-low {
+    color: @ws-amber;
+}
+
+.ws-inv-nums {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    color: @ws-muted;
+}
+
+/* Collapsible Bottom Drawer */
+.ws-bottom-drawer {
+    background: #001822;
+    border-top: 1px solid @ws-border;
+}
+
+.ws-drawer-toggle {
+    background: #001822;
+    border: none;
+    border-radius: 0;
+    padding: 8px 16px;
+    min-height: 36px;
+}
+
+.ws-drawer-toggle:hover {
+    background: @ws-panel;
+}
+
+.ws-drawer-toggle-text {
+    color: @ws-secondary;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.ws-drawer-tabs {
+    background: @ws-inset;
+}
+
+.ws-drawer-tabs header tab {
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: @ws-muted;
+}
+
+.ws-drawer-tabs header tab:checked {
+    color: @ws-accent;
+    border-bottom: 2px solid @ws-accent;
+}
+
+.ws-drawer-row-ok {
+    color: @ws-accent;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    padding: 3px 8px;
+}
+
+.ws-drawer-row-fail {
+    color: #FF8A8A;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    padding: 3px 8px;
+}
+
+.ws-trace-row {
+    color: @ws-secondary;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    padding: 2px 8px;
+}
+
+.ws-trace-danger {
+    color: #FF6B6B;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+}
+
+.ws-trace-ok {
+    color: @ws-accent;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+}
+
+.ws-trace-warn {
+    color: #FFD14D;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 8px;
+}
+
+/* Modals (Warehouse Config & Settings) */
+.ws-modal-body {
+    padding: 22px;
+    background: @ws-bg;
+}
+
+.ws-modal-title {
+    font-size: 20px;
+    font-weight: 800;
+    color: @ws-text;
+}
+
+.ws-modal-card {
+    background: @ws-surface;
+    border: 1px solid @ws-border;
+    border-radius: 10px;
+    padding: 14px;
+}
+
+.ws-settings-item-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: @ws-text;
+}
+
+.ws-field-label {
+    font-size: 13px;
+    color: @ws-secondary;
+    font-weight: 600;
+}
+
+/* ============================================================================
+ * Welcome & Workspace Selection Screens (Cohesive MongoDB Atlas Dark Theme)
+ * ============================================================================ */
+
+.ws-welcome-top {
+    padding: 22px 32px;
+}
+
+.ws-welcome-top-brand {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    color: @ws-text;
+}
+
+.ws-welcome-top-meta {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    color: @ws-muted;
+}
+
+.ws-welcome-body {
+    padding: 16px 40px;
+}
+
+.ws-welcome-eyebrow {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    color: @ws-accent;
+}
+
+.ws-welcome-title {
+    font-size: 46px;
+    font-weight: 800;
+    color: @ws-text;
+    letter-spacing: -0.6px;
+}
+
+.ws-welcome-tagline {
+    font-size: 20px;
+    font-weight: 600;
+    color: @ws-secondary;
+}
+
+.ws-welcome-description {
+    font-size: 15px;
+    color: @ws-muted;
+}
+
+.ws-welcome-chip {
+    background: @ws-surface;
+    border: 1px solid @ws-border;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: @ws-secondary;
+    margin-left: 8px;
+}
+
+.ws-welcome-chip:first-child {
+    margin-left: 0;
+}
+
+.ws-illustration-frame {
+    background: @ws-panel;
+    border: 1px solid @ws-border;
+    border-radius: 16px;
+    padding: 20px;
+}
+
+.ws-welcome-footer {
+    padding: 20px 32px;
+    border-top: 1px solid @ws-border;
+    background: #001822;
+}
+
+.ws-hint-dot {
+    color: @ws-accent;
+    font-size: 12px;
+}
+
+.ws-key-hint {
+    color: @ws-muted;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+}
+
+.ws-continue-button {
+    background: @ws-accent;
+    color: #001E2B;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 26px;
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.ws-continue-button:hover {
+    background: @ws-accent-hover;
+}
+
+.ws-selection-body {
+    padding: 24px 56px;
+}
+
+.ws-selection-heading {
+    font-size: 34px;
+    font-weight: 800;
+    color: @ws-text;
+}
+
+.ws-selection-subtitle {
+    font-size: 16px;
+    color: @ws-muted;
+}
+
+.ws-selection-footer {
+    padding: 16px 32px;
+}
+
+.ws-selection-hint {
+    font-size: 12px;
+    color: @ws-muted;
+    letter-spacing: 0.6px;
+}
+
+.ws-choice-card {
+    background: @ws-surface;
+    border: 1px solid @ws-border;
+    border-radius: 14px;
+    padding: 28px;
+}
+
+.ws-choice-card:hover {
+    background: @ws-surface-hover;
+    border-color: @ws-accent;
+}
+
+.ws-choice-icon {
+    color: @ws-accent;
+}
+
+.ws-choice-label {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: @ws-accent;
+}
+
+.ws-choice-title {
+    font-size: 24px;
+    font-weight: 800;
+    color: @ws-text;
+}
+
+.ws-choice-description {
+    font-size: 15px;
+    color: @ws-secondary;
+}
+
+.ws-choice-meta {
+    font-size: 13px;
+    color: @ws-muted;
+}
+
+.ws-choice-cta {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    color: @ws-accent;
+}
+
+.ws-choice-arrow {
+    color: @ws-accent;
+}
+
+/* PCB (Process Control Block) styling — MongoDB Atlas Dark Theme */
+.ws-pcb-mini {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: #67C8FF;
+    background: rgba(4, 152, 236, 0.10);
+    border: 1px solid rgba(4, 152, 236, 0.28);
+    border-radius: 6px;
+    padding: 3px 8px;
+}
+
+.ws-pcb-header {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: @ws-muted;
+    background: #061D27;
+    padding: 4px 8px;
+    border-bottom: 1px solid @ws-border;
+}
+
+.ws-pcb-running {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: @ws-accent;
+    padding: 2px 8px;
+}
+
+.ws-pcb-ready {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    font-weight: 600;
+    color: #67C8FF;
+    padding: 2px 8px;
+}
+
+.ws-pcb-done {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    color: @ws-muted;
+    padding: 2px 8px;
 }

@@ -1,9 +1,73 @@
 Lahore Central Warehouse
 4
 FCFS SJF PRIORITY RR
-White Sugar 50.00
-Basmati Rice 120.00
-Cooking Oil 40.00
-Wheat Flour 200.00
-Red Lentils 35.50
-Rock Salt 80.00
+# WARESYNC_META prevent_deadlock=1 global_algo=FCFS use_global=0 rr_quantum_ms=250
+# ITEM_META White Sugar|kg|10.00
+White Sugar 93.58
+# ITEM_META Basmati Rice|kg|10.00
+Basmati Rice 59.00
+# ITEM_META Cooking Oil|kg|10.00
+Cooking Oil 37.00
+# ITEM_META Wheat Flour|kg|10.00
+Wheat Flour 338.00
+# ITEM_META Red Lentils|kg|10.00
+Red Lentils 109.00
+# ITEM_META Rock Salt|kg|10.00
+Rock Salt 275.00
+# LOG 1|0.00|ADMIN_UPDATE|Added item 'White Sugar' (93.58 kg, low threshold 10.0)
+# LOG 2|0.00|ADMIN_UPDATE|Added item 'Basmati Rice' (59.00 kg, low threshold 10.0)
+# LOG 3|0.00|ADMIN_UPDATE|Added item 'Cooking Oil' (37.00 kg, low threshold 10.0)
+# LOG 4|0.00|ADMIN_UPDATE|Added item 'Wheat Flour' (338.00 kg, low threshold 10.0)
+# LOG 5|0.00|ADMIN_UPDATE|Added item 'Red Lentils' (109.00 kg, low threshold 10.0)
+# LOG 6|0.00|ADMIN_UPDATE|Added item 'Rock Salt' (275.00 kg, low threshold 10.0)
+# LOG 1|0.00|ADMIN_UPDATE|Added item 'White Sugar' (93.58 kg, low threshold 10.0)
+# LOG 2|0.00|ADMIN_UPDATE|Added item 'Basmati Rice' (59.00 kg, low threshold 10.0)
+# LOG 3|0.00|ADMIN_UPDATE|Added item 'Cooking Oil' (37.00 kg, low threshold 10.0)
+# LOG 4|0.00|ADMIN_UPDATE|Added item 'Wheat Flour' (338.00 kg, low threshold 10.0)
+# LOG 5|0.00|ADMIN_UPDATE|Added item 'Red Lentils' (109.00 kg, low threshold 10.0)
+# LOG 6|0.00|ADMIN_UPDATE|Added item 'Rock Salt' (275.00 kg, low threshold 10.0)
+# LOG 1|0.00|ADMIN_UPDATE|Added item 'White Sugar' (94.00 kg, low threshold 10.0)
+# LOG 2|0.00|ADMIN_UPDATE|Added item 'Basmati Rice' (59.00 kg, low threshold 10.0)
+# LOG 3|0.00|ADMIN_UPDATE|Added item 'Cooking Oil' (37.00 kg, low threshold 10.0)
+# LOG 4|0.00|ADMIN_UPDATE|Added item 'Wheat Flour' (338.00 kg, low threshold 10.0)
+# LOG 5|0.00|ADMIN_UPDATE|Added item 'Red Lentils' (109.00 kg, low threshold 10.0)
+# LOG 6|0.00|ADMIN_UPDATE|Added item 'Rock Salt' (275.00 kg, low threshold 10.0)
+# LOG 7|0.00|FILE_SYNC|Loaded 'data/sample_warehouse.txt' into heap (6 items, 4 robots, hash cap 32)
+# LOG 8|0.00|SIM_STATE|Simulation started (4 robots, Deadlock Prevention ON)
+# LOG 9|0.00|ORDER_CREATED|O#1 created at t=0.00s -> Ready Queue (White Sugar x5.0, prio=8)
+# LOG 10|0.03|DISPATCH|R4 dispatched O#1 [White Sugar x5.0] (algo=RR, prio=8)
+# LOG 11|0.03|ORDER_CREATED|O#2 created at t=0.03s -> Ready Queue (White Sugar x1.0, prio=5)
+# LOG 12|0.03|MUTEX_ACQUIRE|R4 locked 'White Sugar' (O#1, canonical)
+# LOG 13|0.06|ORDER_CREATED|O#3 created at t=0.06s -> Ready Queue (Basmati Rice x1.0, prio=6)
+# LOG 14|0.09|DISPATCH|R2 dispatched O#2 [White Sugar x1.0] (algo=SJF, prio=5)
+# LOG 15|0.09|ORDER_CREATED|O#4 created at t=0.09s -> Ready Queue (Cooking Oil x1.0, prio=7)
+# LOG 16|0.09|MUTEX_WAIT|R2 BLOCKED waiting for 'White Sugar' (O#2)
+# LOG 17|0.12|DISPATCH|R1 dispatched O#3 [Basmati Rice x1.0] (algo=FCFS, prio=6)
+# LOG 18|0.15|DISPATCH|R3 dispatched O#4 [Cooking Oil x1.0] (algo=PRIORITY, prio=7)
+# LOG 19|0.15|MUTEX_ACQUIRE|R1 locked 'Basmati Rice' (O#3, canonical)
+# LOG 20|0.00|FILE_SYNC|Loaded 'data/sample_warehouse.txt' into heap (6 items, 4 robots, hash cap 32)
+# LOG 21|0.00|SIM_STATE|Simulation started (4 robots, Deadlock Prevention ON)
+# LOG 22|0.00|ORDER_CREATED|O#1 created at t=0.00s -> Ready Queue (White Sugar x5.0, prio=8)
+# LOG 23|0.04|DISPATCH|R3 dispatched O#1 [White Sugar x5.0] (algo=PRIORITY, prio=8)
+# LOG 24|0.04|ORDER_CREATED|O#2 created at t=0.04s -> Ready Queue (White Sugar x1.0, prio=5)
+# LOG 25|0.04|MUTEX_ACQUIRE|R3 locked 'White Sugar' (O#1, canonical)
+# LOG 26|0.07|ORDER_CREATED|O#3 created at t=0.07s -> Ready Queue (Basmati Rice x1.0, prio=6)
+# LOG 27|0.07|DISPATCH|R1 dispatched O#2 [White Sugar x1.0] (algo=FCFS, prio=5)
+# LOG 28|0.10|ORDER_CREATED|O#4 created at t=0.10s -> Ready Queue (Cooking Oil x1.0, prio=7)
+# LOG 29|0.10|MUTEX_WAIT|R1 BLOCKED waiting for 'White Sugar' (O#2)
+# LOG 30|0.13|DISPATCH|R4 dispatched O#3 [Basmati Rice x1.0] (algo=RR, prio=6)
+# LOG 31|0.16|DISPATCH|R2 dispatched O#4 [Cooking Oil x1.0] (algo=SJF, prio=7)
+# LOG 32|0.16|MUTEX_ACQUIRE|R4 locked 'Basmati Rice' (O#3, canonical)
+# LOG 33|0.00|FILE_SYNC|Loaded 'data/sample_warehouse.txt' into heap (6 items, 4 robots, hash cap 32)
+# LOG 34|0.00|SIM_STATE|Simulation started (4 robots, Deadlock Prevention ON)
+# LOG 35|0.00|ORDER_CREATED|O#1 created at t=0.00s -> Ready Queue (White Sugar x5.0, prio=8)
+# LOG 36|0.07|DISPATCH|R3 dispatched O#1 [White Sugar x5.0] (algo=PRIORITY, prio=8)
+# LOG 37|0.07|ORDER_CREATED|O#2 created at t=0.07s -> Ready Queue (White Sugar x1.0, prio=5)
+# LOG 38|0.07|MUTEX_ACQUIRE|R3 locked 'White Sugar' (O#1, canonical)
+# LOG 39|0.10|ORDER_CREATED|O#3 created at t=0.10s -> Ready Queue (Basmati Rice x1.0, prio=6)
+# LOG 40|0.13|DISPATCH|R4 dispatched O#2 [White Sugar x1.0] (algo=RR, prio=5)
+# LOG 41|0.16|ORDER_CREATED|O#4 created at t=0.16s -> Ready Queue (Cooking Oil x1.0, prio=7)
+# LOG 42|0.16|DISPATCH|R2 dispatched O#3 [Basmati Rice x1.0] (algo=SJF, prio=6)
+# LOG 43|0.19|MUTEX_WAIT|R4 BLOCKED waiting for 'White Sugar' (O#2)
+# LOG 44|0.22|DISPATCH|R1 dispatched O#4 [Cooking Oil x1.0] (algo=FCFS, prio=7)
+# LOG 45|0.26|MUTEX_ACQUIRE|R2 locked 'Basmati Rice' (O#3, canonical)
