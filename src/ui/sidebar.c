@@ -1,21 +1,34 @@
 #include "ui/sidebar.h"
+#include "ui/icons.h"
 
 static void on_nav_toggled(GtkToggleButton *button, gpointer user_data)
 {
     WsSidebar *sidebar = user_data;
     gint i;
+    WsPageId active_page = WS_PAGE_COUNT;
 
     if (!gtk_toggle_button_get_active(button)) {
         return;
     }
 
     for (i = 0; i < WS_PAGE_COUNT; ++i) {
-        if (sidebar->buttons[i] == GTK_TOGGLE_BUTTON(button)) {
-            if (sidebar->callback != NULL) {
-                sidebar->callback((WsPageId)i, sidebar->user_data);
-            }
-            break;
+        gboolean is_active = sidebar->buttons[i] == button;
+        GtkWidget *inner = gtk_button_get_child(
+            GTK_BUTTON(sidebar->buttons[i]));
+        GtkWidget *icon = gtk_widget_get_first_child(inner);
+        const WsPageInfo *info = ws_get_page_info((WsPageId)i);
+
+        if (!is_active &&
+            gtk_toggle_button_get_active(sidebar->buttons[i])) {
+            gtk_toggle_button_set_active(sidebar->buttons[i], FALSE);
         }
+        ws_icon_set_active(icon, info->icon_name, is_active);
+        if (is_active) {
+            active_page = (WsPageId)i;
+        }
+    }
+    if (active_page != WS_PAGE_COUNT && sidebar->callback != NULL) {
+        sidebar->callback(active_page, sidebar->user_data);
     }
 }
 
@@ -29,7 +42,7 @@ WsSidebar *ws_sidebar_new(WsNavigationCallback callback, gpointer user_data)
     sidebar->user_data = user_data;
     sidebar->root = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     gtk_widget_add_css_class(sidebar->root, "ws-sidebar");
-    gtk_widget_set_size_request(sidebar->root, 250, -1);
+    gtk_widget_set_size_request(sidebar->root, 210, -1);
 
     gtk_widget_add_css_class(section_label, "ws-sidebar-section");
     gtk_label_set_xalign(GTK_LABEL(section_label), 0.0);
@@ -39,11 +52,12 @@ WsSidebar *ws_sidebar_new(WsNavigationCallback callback, gpointer user_data)
         const WsPageInfo *info = ws_get_page_info((WsPageId)i);
         GtkWidget *button = gtk_toggle_button_new();
         GtkWidget *inner = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-        GtkWidget *icon = gtk_image_new_from_icon_name(info->icon_name);
+        GtkWidget *icon = ws_icon_new(info->icon_name, FALSE, 20);
         GtkWidget *label = gtk_label_new(info->title);
 
-        gtk_image_set_icon_size(GTK_IMAGE(icon), GTK_ICON_SIZE_NORMAL);
         gtk_widget_add_css_class(icon, "ws-nav-icon");
+        gtk_widget_set_halign(icon, GTK_ALIGN_CENTER);
+        gtk_widget_set_valign(icon, GTK_ALIGN_CENTER);
         gtk_label_set_xalign(GTK_LABEL(label), 0.0);
 
         gtk_box_append(GTK_BOX(inner), icon);

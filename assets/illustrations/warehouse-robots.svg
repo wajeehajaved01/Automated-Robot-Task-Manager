@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="720" height="500" viewBox="0 0 720 500">
+  <defs>
+    <linearGradient id="panel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#111a1e"/>
+      <stop offset="1" stop-color="#0b1114"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#223238"/>
+      <stop offset="0.5" stop-color="#1a272c"/>
+      <stop offset="1" stop-color="#223238"/>
+    </linearGradient>
+    <radialGradient id="halo" cx="0.44" cy="0.42" r="0.62">
+      <stop offset="0" stop-color="#10b981" stop-opacity="0.18"/>
+      <stop offset="0.55" stop-color="#10b981" stop-opacity="0.05"/>
+      <stop offset="1" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="crate" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#159d74"/>
+      <stop offset="1" stop-color="#0c6d51"/>
+    </linearGradient>
+    <linearGradient id="crateBlue" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#1d4ed8"/>
+    </linearGradient>
+    <filter id="blur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="9"/>
+    </filter>
+  </defs>
+
+  <rect x="1" y="1" width="718" height="498" rx="24" fill="url(#panel)" stroke="#25343a" stroke-width="2"/>
+  <rect x="1" y="1" width="718" height="498" rx="24" fill="url(#halo)"/>
+
+  <g opacity="0.45" stroke="#203238" stroke-width="1">
+    <path d="M40 350 H680"/>
+    <path d="M70 400 H650"/>
+    <path d="M110 450 H610"/>
+    <path d="M360 320 L80 490"/>
+    <path d="M360 320 L200 490"/>
+    <path d="M360 320 L360 490"/>
+    <path d="M360 320 L520 490"/>
+    <path d="M360 320 L640 490"/>
+  </g>
+
+  <g font-family="sans-serif" font-size="11" letter-spacing="2.2" fill="#6f8890">
+    <text x="34" y="42">WAREHOUSE / AISLE 04</text>
+    <text x="686" y="42" text-anchor="end">LIVE TELEMETRY</text>
+  </g>
+  <circle cx="586" cy="38" r="4" fill="#10b981"/>
+  <circle cx="586" cy="38" r="9" fill="#10b981" opacity="0.22" filter="url(#blur)"/>
+
+  <g stroke="#2d4147" stroke-width="1.5">
+    <rect x="62" y="120" width="118" height="210" rx="7" fill="url(#steel)"/>
+    <rect x="196" y="96" width="118" height="234" rx="7" fill="url(#steel)"/>
+    <rect x="330" y="120" width="118" height="210" rx="7" fill="url(#steel)"/>
+    <path d="M62 190 H180 M62 258 H180 M196 174 H314 M196 244 H314 M196 314 H314 M330 190 H448 M330 258 H448"/>
+    <path d="M80 120 V330 M160 120 V330 M214 96 V330 M296 96 V330 M348 120 V330 M428 120 V330" opacity="0.6"/>
+  </g>
+  <g stroke="#10b981" stroke-width="2" opacity="0.45">
+    <path d="M62 120 H180 M196 96 H314 M330 120 H448"/>
+  </g>
+
+  <g>
+    <rect x="78" y="136" width="34" height="48" rx="3" fill="url(#crate)"/>
+    <rect x="120" y="144" width="44" height="40" rx="3" fill="url(#crateBlue)"/>
+    <rect x="78" y="204" width="48" height="48" rx="3" fill="url(#crateBlue)"/>
+    <rect x="134" y="212" width="30" height="40" rx="3" fill="url(#crate)"/>
+    <rect x="78" y="272" width="38" height="52" rx="3" fill="url(#crate)"/>
+    <rect x="124" y="280" width="40" height="44" rx="3" fill="#274046"/>
+
+    <rect x="212" y="112" width="42" height="56" rx="3" fill="url(#crate)"/>
+    <rect x="262" y="122" width="36" height="46" rx="3" fill="#274046"/>
+    <rect x="212" y="188" width="36" height="50" rx="3" fill="url(#crateBlue)"/>
+    <rect x="256" y="196" width="42" height="42" rx="3" fill="url(#crate)"/>
+    <rect x="212" y="258" width="46" height="50" rx="3" fill="#274046"/>
+    <rect x="266" y="266" width="32" height="42" rx="3" fill="url(#crateBlue)"/>
+
+    <rect x="346" y="136" width="44" height="48" rx="3" fill="url(#crateBlue)"/>
+    <rect x="398" y="144" width="34" height="40" rx="3" fill="url(#crate)"/>
+    <rect x="346" y="204" width="34" height="48" rx="3" fill="url(#crate)"/>
+    <rect x="388" y="212" width="44" height="40" rx="3" fill="#274046"/>
+    <rect x="346" y="272" width="48" height="52" rx="3" fill="url(#crateBlue)"/>
+    <rect x="402" y="280" width="30" height="44" rx="3" fill="url(#crate)"/>
+  </g>
+  <g stroke="#8ce9c6" stroke-width="1" opacity="0.55">
+    <path d="M85 150 H105 M85 158 H98 M127 158 H155"/>
+    <path d="M219 126 H245 M219 134 H238 M263 136 H291"/>
+    <path d="M353 150 H380 M353 158 H370 M405 158 H426"/>
+  </g>
+
+  <path d="M168 370 C 210 386, 250 366, 292 382 S 372 402, 416 378"
+        fill="none" stroke="#10b981" stroke-width="2" stroke-dasharray="7 11" opacity="0.55"/>
+  <path d="M168 370 C 210 386, 250 366, 292 382 S 372 402, 416 378"
+        fill="none" stroke="#10b981" stroke-width="10" opacity="0.12" filter="url(#blur)"/>
+
+  <g>
+    <ellipse cx="156" cy="430" rx="64" ry="11" fill="#000000" opacity="0.35"/>
+    <rect x="98" y="384" width="116" height="42" rx="17" fill="#1b2b30" stroke="#34d399" stroke-width="1.6"/>
+    <rect x="112" y="374" width="88" height="22" rx="9" fill="#24373d" stroke="#2f4a50"/>
+    <rect x="126" y="380" width="28" height="9" rx="4" fill="#10b981" opacity="0.85"/>
+    <circle cx="185" cy="385" r="5" fill="#34d399"/>
+    <circle cx="185" cy="385" r="11" fill="#34d399" opacity="0.2" filter="url(#blur)"/>
+    <circle cx="124" cy="428" r="9" fill="#0a0f11" stroke="#3a5157"/>
+    <circle cx="188" cy="428" r="9" fill="#0a0f11" stroke="#3a5157"/>
+  </g>
+  <g>
+    <ellipse cx="430" cy="418" rx="58" ry="10" fill="#000000" opacity="0.35"/>
+    <rect x="378" y="376" width="104" height="38" rx="15" fill="#1b2b30" stroke="#60a5fa" stroke-width="1.6"/>
+    <rect x="390" y="367" width="80" height="20" rx="8" fill="#24373d" stroke="#2f4a50"/>
+    <rect x="404" y="373" width="26" height="8" rx="4" fill="#3b82f6" opacity="0.85"/>
+    <circle cx="461" cy="377" r="4.5" fill="#60a5fa"/>
+    <circle cx="461" cy="377" r="10" fill="#60a5fa" opacity="0.2" filter="url(#blur)"/>
+    <circle cx="401" cy="417" r="8" fill="#0a0f11" stroke="#3a5157"/>
+    <circle cx="458" cy="417" r="8" fill="#0a0f11" stroke="#3a5157"/>
+  </g>
+
+  <g>
+    <rect x="506" y="110" width="178" height="112" rx="13" fill="#101a1e" stroke="#2a3b41"/>
+    <text x="524" y="136" font-family="sans-serif" font-size="10" letter-spacing="1.8" fill="#80949b">FLEET STATUS</text>
+    <text x="524" y="172" font-family="sans-serif" font-size="30" font-weight="bold" fill="#f2f7f8">08</text>
+    <text x="579" y="172" font-family="sans-serif" font-size="11" fill="#10b981">ACTIVE</text>
+    <rect x="524" y="190" width="132" height="5" rx="2.5" fill="#26373d"/>
+    <rect x="524" y="190" width="94" height="5" rx="2.5" fill="#10b981"/>
+    <circle cx="660" cy="133" r="4" fill="#10b981"/>
+
+    <rect x="506" y="240" width="178" height="104" rx="13" fill="#101a1e" stroke="#2a3b41"/>
+    <text x="524" y="266" font-family="sans-serif" font-size="10" letter-spacing="1.8" fill="#80949b">TASKS QUEUED</text>
+    <text x="524" y="302" font-family="sans-serif" font-size="30" font-weight="bold" fill="#f2f7f8">24</text>
+    <text x="580" y="302" font-family="sans-serif" font-size="11" fill="#60a5fa">OPTIMIZED</text>
+    <rect x="524" y="320" width="132" height="5" rx="2.5" fill="#26373d"/>
+    <rect x="524" y="320" width="112" height="5" rx="2.5" fill="#3b82f6"/>
+
+    <rect x="506" y="362" width="178" height="92" rx="13" fill="#101a1e" stroke="#2a3b41"/>
+    <text x="524" y="388" font-family="sans-serif" font-size="10" letter-spacing="1.8" fill="#80949b">SYSTEM HEALTH</text>
+    <path d="M524 438 L548 428 L570 433 L594 414 L618 421 L642 406 L666 410" fill="none" stroke="#10b981" stroke-width="2"/>
+    <circle cx="666" cy="410" r="3.5" fill="#34d399"/>
+  </g>
+
+  <g stroke="#3c8f77" stroke-width="1.4" opacity="0.55">
+    <path d="M40 66 H86 M40 66 V112"/>
+    <path d="M680 66 H634 M680 66 V112"/>
+    <path d="M40 456 H86 M40 456 V410"/>
+    <path d="M680 456 H634 M680 456 V410"/>
+  </g>
+</svg>

@@ -1,36 +1,39 @@
 /* WareSync theme — Phase 1 GUI foundation */
 
-.ws-window {
-    background-color: #14181b;
-    color: #f5f7f8;
-}
+@define-color ws-bg #0f1419;
+@define-color ws-surface #1a222c;
+@define-color ws-surface-hover #212b37;
+@define-color ws-border #2a3441;
+@define-color ws-text #e6edf3;
+@define-color ws-muted #8b98a5;
+@define-color ws-accent #10b981;
+@define-color ws-accent-hover #34d399;
+@define-color ws-cyan #22d3ee;
+@define-color ws-blue #60a5fa;
+@define-color ws-danger #ef4444;
 
-.ws-window headerbar {
-    background: #191f23;
-    border-bottom: 1px solid #2b3339;
-    box-shadow: none;
-    padding: 12px 18px;
-    min-height: 64px;
+.ws-window {
+    background-color: @ws-bg;
+    color: @ws-text;
 }
 
 .ws-header {
-    background: #191f23;
-    border-bottom: 1px solid #2b3339;
-    box-shadow: none;
-    padding: 12px 18px;
-    min-height: 64px;
+    background: @ws-surface;
+    border-bottom: 1px solid @ws-border;
+    padding: 12px 24px;
+    min-height: 62px;
 }
 
 .ws-header-title {
     font-weight: 700;
     font-size: 15px;
-    color: #ffffff;
+    color: @ws-text;
     letter-spacing: 0.3px;
 }
 
 .ws-header-page {
     font-size: 13px;
-    color: #9aa7af;
+    color: @ws-muted;
     padding-left: 14px;
     border-left: 1px solid #374047;
     margin-left: 14px;
@@ -45,36 +48,48 @@
     margin-right: 6px;
 }
 
+.ws-brand-mark {
+    min-width: 32px;
+    min-height: 32px;
+}
+
 .ws-header-icon {
     color: #9aa7af;
     background: transparent;
     border: none;
     border-radius: 10px;
-    padding: 8px;
-    margin: 0 4px;
+    padding: 0;
+    min-width: 40px;
+    min-height: 40px;
+    margin: 0 2px 0 8px;
 }
 
 .ws-header-icon:hover {
-    color: #ffffff;
-    background: rgba(255, 255, 255, 0.06);
+    color: @ws-text;
+    background: @ws-surface-hover;
+}
+
+.ws-header-icon:focus-visible {
+    box-shadow: 0 0 0 2px @ws-bg, 0 0 0 4px rgba(16, 185, 129, 0.55);
 }
 
 .ws-profile {
-    color: #d9e2e8;
-    background: #20282d;
-    border: 1px solid #353f46;
+    color: @ws-text;
+    background: @ws-surface;
+    border: 1px solid @ws-border;
     border-radius: 20px;
-    padding: 6px 12px 6px 6px;
-    margin-left: 10px;
+    padding: 5px 12px 5px 6px;
+    margin-left: 2px;
+    min-height: 40px;
 }
 
 .ws-profile:hover {
-    background: #263038;
+    background: @ws-surface-hover;
 }
 
 .ws-profile-avatar {
-    color: #0b0f11;
-    background: #10b981;
+    color: #06241a;
+    background: @ws-accent;
     border-radius: 999px;
     min-width: 28px;
     min-height: 28px;
@@ -83,14 +98,14 @@
 }
 
 .ws-sidebar {
-    background: #101417;
-    border-right: 1px solid #2b3339;
-    padding: 18px 12px;
-    min-width: 250px;
+    background: @ws-bg;
+    border-right: 1px solid @ws-border;
+    padding: 18px 10px;
+    min-width: 210px;
 }
 
 .ws-sidebar-section {
-    color: #6f7c85;
+    color: @ws-muted;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: 1.4px;
@@ -99,13 +114,15 @@
 
 .ws-nav-button {
     background: transparent;
-    color: #aab6be;
-    border: none;
+    color: @ws-muted;
+    border: 0 solid transparent;
+    border-left-width: 3px;
     border-radius: 10px;
-    padding: 11px 14px;
+    padding: 10px 12px 10px 9px;
     margin: 2px 0;
-    min-height: 44px;
-    transition: background-color 120ms ease, color 120ms ease;
+    min-height: 42px;
+    transition: background-color 120ms ease, color 120ms ease,
+                border-color 120ms ease, padding-left 150ms ease;
 }
 
 .ws-nav-button label {
@@ -113,9 +130,14 @@
     font-weight: 500;
 }
 
+.ws-nav-button:checked label {
+    font-weight: 700;
+}
+
 .ws-nav-button:hover {
-    background: rgba(255, 255, 255, 0.055);
-    color: #ffffff;
+    background: rgba(255, 255, 255, 0.05);
+    color: @ws-text;
+    padding-left: 11px;
 }
 
 .ws-nav-button:active {
@@ -124,26 +146,38 @@
 
 .ws-nav-button:checked,
 .ws-nav-button.active {
-    background: rgba(16, 185, 129, 0.15);
-    color: #ffffff;
-    border-left: 3px solid #10b981;
+    background: rgba(16, 185, 129, 0.12);
+    color: @ws-text;
+    border-left-color: @ws-accent;
+    padding-left: 9px;
+}
+
+.ws-nav-button:checked:hover {
     padding-left: 11px;
 }
 
+.ws-nav-button:focus-visible {
+    box-shadow: 0 0 0 2px @ws-bg, 0 0 0 4px rgba(16, 185, 129, 0.55);
+}
+
 .ws-nav-icon {
-    color: currentColor;
     opacity: 0.9;
     margin-right: 12px;
+    min-width: 20px;
+    min-height: 20px;
 }
 
 .ws-nav-button:checked .ws-nav-icon,
 .ws-nav-button.active .ws-nav-icon {
-    color: #10b981;
+    opacity: 1;
+}
+
+.ws-nav-button:hover .ws-nav-icon {
     opacity: 1;
 }
 
 .ws-content {
-    background: #14181b;
+    background: @ws-bg;
     padding: 30px 34px;
 }
 
@@ -188,7 +222,6 @@
 .ws-empty-desc {
     font-size: 14px;
     color: #93a0a9;
-    max-width: 560px;
 }
 
 .ws-accent-bar {
@@ -200,9 +233,805 @@
 }
 
 .ws-status-dot {
-    background: #10b981;
+    color: @ws-accent-hover;
+    font-size: 9px;
+    line-height: 1;
+}
+
+@keyframes ws-pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.48; }
+    100% { opacity: 1; }
+}
+
+.ws-live-dot {
+    animation: ws-pulse 1.8s ease-in-out infinite;
+}
+
+.ws-header-live {
+    background: rgba(16, 185, 129, 0.08);
+    border: 1px solid rgba(16, 185, 129, 0.34);
     border-radius: 999px;
-    min-width: 8px;
-    min-height: 8px;
-    margin-right: 8px;
+    padding: 6px 10px;
+}
+
+.ws-live-label {
+    color: #b7d5ca;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.ws-welcome,
+.ws-selection {
+    background-color: #111619;
+    color: #f5f7f8;
+}
+
+.ws-welcome-top {
+    background: #0d1215;
+    border-bottom: 1px solid #222e33;
+    padding: 16px 44px;
+    min-height: 66px;
+}
+
+.ws-welcome-top-brand {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 3px;
+    color: #f2f7f8;
+}
+
+.ws-welcome-top-meta {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.8px;
+    color: #6f8189;
+}
+
+.ws-welcome-body {
+    padding: 32px 44px 28px 44px;
+}
+
+.ws-welcome-copy {
+    min-width: 390px;
+}
+
+.ws-welcome-eyebrow {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 2.8px;
+    color: #10b981;
+    margin-bottom: 20px;
+}
+
+.ws-welcome-title {
+    font-size: 58px;
+    font-weight: 800;
+    letter-spacing: 6px;
+    color: #ffffff;
+    margin-bottom: 10px;
+}
+
+.ws-welcome-tagline {
+    font-size: 21px;
+    font-weight: 600;
+    color: #d7e3e8;
+    margin-bottom: 18px;
+}
+
+.ws-welcome-description {
+    font-size: 14px;
+    color: #8f9da5;
+}
+
+.ws-welcome-chip {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.2px;
+    color: #a9b7be;
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid #2b373d;
+    border-radius: 999px;
+    padding: 7px 12px;
+    transition: background-color 140ms ease, border-color 140ms ease,
+                color 140ms ease, box-shadow 140ms ease;
+}
+
+.ws-welcome-chip:first-child {
+    color: #7fe0b8;
+    border-color: rgba(16, 185, 129, 0.35);
+    background: rgba(16, 185, 129, 0.08);
+}
+
+.ws-welcome-chip:hover {
+    color: #e7f6f0;
+    border-color: rgba(52, 211, 153, 0.62);
+    background: rgba(16, 185, 129, 0.13);
+}
+
+.ws-welcome-chip:focus-visible {
+    border-color: #34d399;
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.30);
+}
+
+.ws-illustration-frame {
+    background: #0c1215;
+    border: 1px solid #223137;
+    border-radius: 22px;
+    padding: 10px;
+    box-shadow: 0 20px 48px rgba(0, 0, 0, 0.32);
+    min-width: 320px;
+    min-height: 370px;
+}
+
+.ws-welcome-illustration {
+    border-radius: 14px;
+}
+
+.ws-welcome-footer {
+    background: #0d1215;
+    border-top: 1px solid #222e33;
+    padding: 18px 44px;
+    min-height: 78px;
+}
+
+.ws-hint-dot {
+    color: #10b981;
+    font-size: 11px;
+}
+
+.ws-key-hint {
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1.9px;
+    color: #a0afb6;
+}
+
+.ws-continue-button {
+    background: #10b981;
+    color: #06241a;
+    border: 1px solid rgba(52, 211, 153, 0.38);
+    border-radius: 10px;
+    padding: 12px 22px;
+    min-width: 156px;
+    box-shadow: 0 8px 22px rgba(16, 185, 129, 0.18);
+    transition: background-color 140ms ease, border-color 140ms ease,
+                box-shadow 140ms ease;
+}
+
+.ws-continue-button label {
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.ws-continue-button:hover {
+    background: #34d399;
+    border-color: #69e8b3;
+    box-shadow: 0 10px 26px rgba(16, 185, 129, 0.28);
+}
+
+.ws-continue-button:active {
+    background: #059669;
+    border-color: #059669;
+    box-shadow: none;
+}
+
+.ws-continue-button:focus-visible {
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.42),
+                0 10px 26px rgba(16, 185, 129, 0.22);
+}
+
+.ws-selection-body {
+    padding: 38px 48px 28px 48px;
+}
+
+.ws-selection-heading {
+    font-size: 34px;
+    font-weight: 700;
+    color: #ffffff;
+}
+
+.ws-selection-subtitle {
+    font-size: 15px;
+    color: #93a0a9;
+    margin-top: 8px;
+}
+
+.ws-selection-cards {
+    min-width: 640px;
+}
+
+.ws-selection-footer {
+    padding: 12px 44px 24px 44px;
+}
+
+.ws-selection-hint {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1.6px;
+    color: #91a1a8;
+}
+
+.ws-choice-card {
+    background: #192125;
+    border: 1px solid #2d3a40;
+    border-radius: 20px;
+    padding: 24px;
+    min-width: 300px;
+    min-height: 220px;
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.22);
+    transition: background-color 140ms ease, border-color 140ms ease,
+                box-shadow 140ms ease;
+}
+
+.ws-choice-inner {
+    min-width: 250px;
+}
+
+.ws-choice-icon {
+    color: #10b981;
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(16, 185, 129, 0.3);
+    border-radius: 14px;
+    padding: 12px;
+    min-width: 52px;
+    min-height: 52px;
+}
+
+.ws-choice-label {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.8px;
+    color: #10b981;
+}
+
+.ws-choice-title {
+    font-size: 22px;
+    font-weight: 700;
+    color: #f5f8f9;
+}
+
+.ws-choice-description {
+    font-size: 14px;
+    color: #94a2ab;
+}
+
+.ws-choice-footer {
+    padding-top: 4px;
+}
+
+.ws-choice-cta {
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1.6px;
+    color: #91a1a8;
+}
+
+.ws-choice-arrow {
+    color: #10b981;
+}
+
+.ws-choice-load .ws-choice-icon {
+    color: #60a5fa;
+    background: rgba(59, 130, 246, 0.12);
+    border-color: rgba(59, 130, 246, 0.3);
+}
+
+.ws-choice-load .ws-choice-label {
+    color: #60a5fa;
+}
+
+.ws-choice-load .ws-choice-arrow {
+    color: #60a5fa;
+}
+
+.ws-choice-card:hover {
+    background: #202b30;
+    border-color: #3b4d54;
+    box-shadow: 0 18px 40px rgba(0, 0, 0, 0.32);
+}
+
+.ws-choice-card:hover .ws-choice-arrow {
+    margin-right: -3px;
+}
+
+.ws-choice-meta {
+    color: #9eacb2;
+    font-size: 11px;
+    letter-spacing: 0.2px;
+}
+
+.ws-choice-create:hover {
+    border-color: rgba(16, 185, 129, 0.6);
+}
+
+.ws-choice-load:hover {
+    border-color: rgba(96, 165, 250, 0.6);
+}
+
+.ws-choice-card:active {
+    background: #26343a;
+}
+
+.ws-choice-card:focus-visible {
+    border-color: #10b981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.34),
+                0 18px 40px rgba(0, 0, 0, 0.32);
+}
+
+.ws-choice-load:focus-visible {
+    border-color: #60a5fa;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.34),
+                0 18px 40px rgba(0, 0, 0, 0.32);
+}
+
+.alert-dialog,
+dialog {
+    background-color: #192125;
+    color: #f5f7f8;
+    border: 1px solid #34434a;
+    border-radius: 16px;
+}
+
+.alert-dialog label,
+dialog label {
+    color: #e8eef1;
+}
+
+.alert-dialog headerbar,
+dialog headerbar {
+    background: #1d282d;
+    border-bottom: 1px solid #2d3a40;
+    box-shadow: none;
+}
+
+.alert-dialog button,
+dialog button {
+    background: #10b981;
+    color: #06241a;
+    border: none;
+    border-radius: 8px;
+    padding: 8px 16px;
+}
+
+.alert-dialog button:hover,
+dialog button:hover {
+    background: #34d399;
+}
+
+.ws-card-heading {
+    color: #e8f0f2;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+.ws-order-table-header {
+    border-bottom: 1px solid @ws-border;
+    padding: 6px 10px 9px;
+}
+
+.ws-table-heading {
+    color: @ws-muted;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+}
+
+.ws-order-row {
+    min-height: 40px;
+    padding: 6px 8px;
+    border-bottom: 1px solid rgba(42, 52, 65, 0.62);
+    transition: background-color 120ms ease;
+}
+
+.ws-order-row:hover {
+    background: @ws-surface-hover;
+}
+
+.ws-order-state {
+    color: #b4c3c6;
+    font-size: 11px;
+}
+
+.ws-filter-row {
+    padding: 2px 0 8px;
+}
+
+.ws-filter-pill {
+    background: #172125;
+    border: 1px solid #344247;
+    border-radius: 999px;
+    color: #aebcc0;
+    font-size: 11px;
+    padding: 5px 12px;
+    min-height: 28px;
+    transition: background-color 120ms ease, border-color 120ms ease;
+}
+
+.ws-filter-pill:hover {
+    background: #233136;
+    border-color: #506168;
+}
+
+.ws-filter-pill:checked {
+    background: rgba(16, 185, 129, 0.16);
+    border-color: rgba(52, 211, 153, 0.65);
+    color: #bff5df;
+}
+
+.ws-empty-history {
+    color: #a5b4b9;
+    font-size: 13px;
+    padding: 20px;
+}
+
+.ws-mode-badge {
+    border: 1px solid;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.7px;
+    padding: 6px 10px;
+}
+
+.ws-mode-safe {
+    background: rgba(16, 185, 129, 0.12);
+    border-color: rgba(52, 211, 153, 0.45);
+    color: #9ce8c8;
+}
+
+.ws-mode-demo {
+    background: rgba(96, 165, 250, 0.12);
+    border-color: rgba(96, 165, 250, 0.45);
+    color: #b4d2ff;
+}
+
+.ws-mode-alert {
+    background: rgba(248, 113, 113, 0.12);
+    border-color: rgba(248, 113, 113, 0.5);
+    color: #ffb4ad;
+}
+
+.ws-deadlock-description {
+    color: #c1cdd0;
+    font-size: 13px;
+}
+
+.ws-snapshot-toast {
+    background: rgba(16, 185, 129, 0.12);
+    border: 1px solid rgba(52, 211, 153, 0.35);
+    border-radius: 999px;
+    color: #a8edcf;
+    padding: 5px 10px;
+}
+
+.ws-workspace-footer {
+    background: @ws-surface;
+    border-top: 1px solid @ws-border;
+    padding: 8px 18px;
+    min-height: 56px;
+}
+
+.ws-stat-tile {
+    background: #1b2428;
+    border: 1px solid #2e3b40;
+    border-radius: 12px;
+    padding: 14px 16px;
+    min-width: 130px;
+}
+
+.ws-stat-caption {
+    color: #82939a;
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 1px;
+}
+
+.ws-stat-value {
+    color: #f3f8f8;
+    font-size: 20px;
+    font-weight: 700;
+}
+
+.ws-overview-warehouse {
+    color: #c8d6d9;
+    font-size: 14px;
+    font-weight: 600;
+    margin-bottom: 4px;
+}
+
+.ws-floor-view {
+    background: #0e1719;
+    border: 1px solid #2b3b3d;
+    border-radius: 12px;
+}
+
+.ws-data-list {
+    background: transparent;
+}
+
+.ws-data-list row {
+    background: #172024;
+    border-bottom: 1px solid #29363b;
+    color: #d3dddf;
+    padding: 9px 12px;
+}
+
+.ws-data-list row:hover {
+    background: #202c30;
+}
+
+.ws-list-row {
+    font-size: 12px;
+}
+
+.ws-action-button {
+    background: #202b30;
+    border: 1px solid #344349;
+    border-radius: 9px;
+    color: #e9f2f2;
+    padding: 9px 14px;
+}
+
+.ws-action-button:hover {
+    background: #2a393e;
+    border-color: #10b981;
+}
+
+.ws-action-button:focus-visible {
+    border-color: #10b981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.3);
+}
+
+.ws-status {
+    color: #82d9b6;
+    font-size: 12px;
+    min-height: 18px;
+}
+
+.ws-status-error {
+    color: #ff9a91;
+}
+
+.ws-deadlock-state {
+    color: #aab8bd;
+    font-size: 13px;
+}
+
+.ws-inline-label {
+    color: #9aa8ad;
+    font-size: 12px;
+}
+
+.ws-dialog-content {
+    padding: 24px;
+}
+
+.ws-footer-status {
+    color: @ws-muted;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.ws-button {
+    min-height: 38px;
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    transition: background-color 140ms ease, color 140ms ease,
+                border-color 140ms ease, box-shadow 140ms ease,
+                opacity 140ms ease;
+}
+
+.ws-button:focus-visible {
+    box-shadow: 0 0 0 2px @ws-bg, 0 0 0 4px rgba(16, 185, 129, 0.58);
+}
+
+.ws-button:disabled {
+    opacity: 0.4;
+}
+
+.ws-button-primary {
+    color: #06241a;
+    background: @ws-accent;
+    border: 1px solid @ws-accent;
+}
+
+.ws-button-primary:hover {
+    background: @ws-accent-hover;
+    border-color: @ws-accent-hover;
+}
+
+.ws-button-primary:active {
+    background: #059669;
+    border-color: #059669;
+}
+
+.ws-button-secondary {
+    color: @ws-text;
+    background: @ws-surface;
+    border: 1px solid @ws-border;
+}
+
+.ws-button-secondary:hover {
+    background: @ws-surface-hover;
+    border-color: #465466;
+}
+
+.ws-button-ghost {
+    color: @ws-text;
+    background: transparent;
+    border: 1px solid transparent;
+}
+
+.ws-button-ghost:hover {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+.ws-button-danger {
+    color: @ws-danger;
+    background: transparent;
+    border: 1px solid rgba(239, 68, 68, 0.56);
+}
+
+.ws-button-danger:hover {
+    color: #ffffff;
+    background: @ws-danger;
+    border-color: @ws-danger;
+}
+
+.ws-orders-card-frame entry,
+.ws-orders-card-frame spinbutton,
+.ws-orders-card-frame dropdown {
+    min-height: 38px;
+    padding: 0 10px;
+    color: @ws-text;
+    background: @ws-surface;
+    border: 1px solid @ws-border;
+    border-radius: 8px;
+}
+
+.ws-orders-card-frame entry:focus,
+.ws-orders-card-frame spinbutton:focus,
+.ws-orders-card-frame dropdown:focus {
+    border-color: @ws-accent;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.25);
+}
+
+.ws-orders-card-frame spinbutton entry {
+    min-height: 34px;
+    padding: 0 6px;
+    background: transparent;
+    border: 0;
+}
+
+.ws-orders-card-frame spinbutton button {
+    min-width: 28px;
+    min-height: 34px;
+    padding: 0 5px;
+    color: @ws-muted;
+    background: transparent;
+    border: 0;
+    border-left: 1px solid @ws-border;
+    border-radius: 0;
+}
+
+.ws-orders-card-frame spinbutton button:hover {
+    color: @ws-text;
+    background: @ws-surface-hover;
+}
+
+.ws-orders-card-frame dropdown button {
+    min-height: 36px;
+    padding: 0 8px;
+    color: @ws-text;
+    background: transparent;
+    border: 0;
+    border-radius: 7px;
+}
+
+.ws-orders-card-frame dropdown button:hover {
+    background: @ws-surface-hover;
+}
+
+.ws-input-invalid,
+.ws-orders-card-frame .ws-input-invalid:focus {
+    border-color: @ws-danger;
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18);
+}
+
+.ws-order-field-label {
+    color: @ws-muted;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ws-order-field-hint {
+    color: @ws-muted;
+    font-size: 11px;
+}
+
+.ws-validation-error {
+    color: @ws-danger;
+    font-size: 11px;
+}
+
+.ws-orders-card-frame {
+    background: transparent;
+    border: none;
+    box-shadow: none;
+}
+
+.ws-orders-card-frame .ws-card {
+    padding: 24px;
+    color: @ws-text;
+    background: @ws-surface;
+    border: 1px solid @ws-border;
+    border-radius: 12px;
+    box-shadow: none;
+}
+
+.ws-orders-card-frame .ws-card-heading {
+    color: @ws-text;
+}
+
+.ws-order-cell {
+    color: @ws-text;
+    font-size: 12px;
+}
+
+.ws-order-live-config {
+    color: @ws-cyan;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.ws-order-status {
+    padding: 3px 7px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 700;
+}
+
+.ws-order-status-pending {
+    color: #fbbf24;
+    background: rgba(245, 158, 11, 0.14);
+}
+
+.ws-order-status-active {
+    color: @ws-cyan;
+    background: rgba(34, 211, 238, 0.12);
+}
+
+.ws-order-status-completed {
+    color: @ws-accent-hover;
+    background: rgba(16, 185, 129, 0.14);
+}
+
+.ws-order-status-failed {
+    color: @ws-danger;
+    background: rgba(239, 68, 68, 0.14);
+}
+
+.ws-orders-empty {
+    padding: 22px;
+}
+
+.ws-orders-empty .ws-empty-title {
+    margin-bottom: 0;
+}
+
+.ws-orders-empty .ws-empty-desc {
+    color: @ws-muted;
+}
+
+.ws-orders-page-title {
+    font-size: 22px;
+    color: @ws-text;
+}
+
+.ws-orders-page-subtitle {
+    color: @ws-muted;
 }

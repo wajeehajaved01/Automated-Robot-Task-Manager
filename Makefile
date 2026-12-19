@@ -1,13 +1,16 @@
 CC := gcc
 CFLAGS := -std=c11 -Wall -Wextra -Werror -O2 -pthread -Iinclude -Isrc
 LDFLAGS := -pthread -lm
+
 GTK_CFLAGS := $(patsubst -I%,-isystem%,$(shell pkg-config --cflags gtk4 2>/dev/null))
 GTK_LIBS := $(shell pkg-config --libs gtk4 2>/dev/null)
 
 CORE_SRCS := src/warehouse.c src/scheduler.c src/resource_mgr.c src/engine.c
 CORE_OBJS := $(patsubst src/%.c,build/%.o,$(CORE_SRCS))
+
 GUI_SRCS := src/main.c $(wildcard src/ui/*.c)
 GUI_OBJS := $(patsubst src/%.c,build/gui/%.o,$(GUI_SRCS))
+
 CLI_TARGET := build/waresync_cli
 TEST_TARGET := build/test_waresync
 LIB_TARGET := build/libwaresync.a
@@ -35,7 +38,7 @@ build/%.o: src/%.c include/waresync.h include/ws_internal.h | build
 build/test_waresync.o: tests/test_waresync.c include/waresync.h | build
 	$(CC) $(CFLAGS) -c $< -o $@
 
-build/gui/%.o: src/%.c include/waresync.h | build
+build/gui/%.o: src/%.c include/waresync.h $(wildcard src/ui/*.h) | build
 	mkdir -p $(@D)
 	$(CC) $(CFLAGS) $(GTK_CFLAGS) -c $< -o $@
 
@@ -67,8 +70,7 @@ run-cli: $(CLI_TARGET)
 	./$(CLI_TARGET)
 
 clean:
-	rm -f $(GUI_OBJS) src/*.o src/ui/*.o $(GUI_TARGET)
-	rm -rf build
+	rm -rf build $(GUI_TARGET)
 
 check-deps:
 	@command -v pkg-config >/dev/null 2>&1 || { echo "Missing pkg-config. Install: sudo apt install pkg-config libgtk-4-dev"; exit 1; }

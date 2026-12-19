@@ -1,9 +1,12 @@
+
 # Build artifacts
 build/
 *.o
 *.a
 *.out
 *.exe
+
+# Executables
 waresync
 waresync_cli
 libwaresync.a
