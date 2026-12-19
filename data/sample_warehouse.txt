@@ -1,0 +1,9 @@
+Lahore Central Warehouse
+4
+FCFS SJF PRIORITY RR
+White Sugar 50.00
+Basmati Rice 120.00
+Cooking Oil 40.00
+Wheat Flour 200.00
+Red Lentils 35.50
+Rock Salt 80.00

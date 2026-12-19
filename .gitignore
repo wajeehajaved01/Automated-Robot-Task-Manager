@@ -1,10 +1,25 @@
 # Build artifacts
+build/
 *.o
+*.a
+*.out
+*.exe
 waresync
+waresync_cli
+libwaresync.a
 
-# Editor/OS
+# Editor artifacts
 .vscode/
 .idea/
+.history/
 *.swp
+*.swo
 *~
+
+# OS / WSL artifacts
 .DS_Store
+Thumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.Trash-*/
+*.lnk
