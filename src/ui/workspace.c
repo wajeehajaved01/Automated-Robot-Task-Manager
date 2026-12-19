@@ -523,6 +523,14 @@ static void on_submit_manual_order(GtkButton *btn, gpointer user_data)
                 return;
             }
         }
+        if (qty > ws->inv_avail[sel] + 1e-9) {
+            char shortage_msg[192];
+            snprintf(shortage_msg, sizeof(shortage_msg),
+                     "Exceeds current stock (%.1f %s avail); will contend/fail at fulfillment.",
+                     ws->inv_avail[sel], ws->inv_units[sel]);
+            set_intake_warning(ws, shortage_msg, FALSE);
+            return;
+        }
         snprintf(lines[line_count].item_name, WS_MAX_NAME_LEN, "%s", ws->inv_names[sel]);
         lines[line_count].qty = qty;
         line_count++;
