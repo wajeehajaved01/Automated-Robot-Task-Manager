@@ -521,7 +521,6 @@ static void release_sem_slot(WsWarehouse *wh,
                              sem_t *sem,
                              atomic_int *used_ctr,
                              bool *robot_flag) {
-    (void)robot;
     bool held = false;
     pthread_mutex_lock(&wh->robot_mutex);
     if (*robot_flag) {
@@ -529,13 +528,139 @@ static void release_sem_slot(WsWarehouse *wh,
         held = true;
     }
     pthread_mutex_unlock(&wh->robot_mutex);
-    if (held) {
-        atomic_fetch_sub(used_ctr, 1);
-        sem_post(sem);
-        pthread_mutex_lock(&wh->sim_mutex);
-        pthread_cond_broadcast(&wh->lock_cv);
-        pthread_mutex_unlock(&wh->sim_mutex);
+    if (!held) return;
+
+    atomic_fetch_sub(used_ctr, 1);
+    sem_post(sem);
+
+    /* Wake oldest order parked in WAITING for this semaphore (non-blocking defer) */
+    if (!atomic_load(&wh->stop_requested)) {
+        int wait_tag = (sem == &wh->resources.pathway_slots) ? -2 : -3;
+        const char *label = (wait_tag == -2) ? "Pathway" : "Packing";
+        WsOrder woken;
+        bool has_woken = false;
+        double sim_t = current_sim_time(wh);
+
+        pthread_mutex_lock(&wh->robot_mutex);
+        for (int w = 0; w < wh->waiting_count; w++) {
+            if (wh->waiting_orders[w].waiting_item_id == wait_tag) {
+                woken = wh->waiting_orders[w];
+                for (int j = w; j < wh->waiting_count - 1; j++) {
+                    wh->waiting_orders[j] = wh->waiting_orders[j + 1];
+                }
+                wh->waiting_count--;
+                if (sim_t > woken.wait_started_sim_sec) {
+                    woken.pcb.wait_time_ms += (sim_t - woken.wait_started_sim_sec) * 1000.0;
+                }
+                woken.waiting_item_id = -1;
+                woken.waiting_item_name[0] = '\0';
+                woken.wait_queue_pos = 0;
+                woken.pcb.state = WS_PROC_READY;
+                woken.pcb.waiting_lock[0] = '\0';
+                pcb_format_saved_ctx(&woken, "SEM_SIGNAL");
+                if (robot) {
+                    robot->signals_sent++;
+                    record_robot_event_locked(robot, "SIGNAL", woken.id, wait_tag);
+                }
+                has_woken = true;
+                break;
+            }
+        }
+        pthread_mutex_unlock(&wh->robot_mutex);
+
+        if (has_woken) {
+            update_order_state(wh, &woken);
+            ws_trace_log(wh, "SEM_SIGNAL",
+                         "R%d freed %s slot -> woke O#%d to READY",
+                         robot ? robot->id : 0, label, woken.id);
+            ws_queue_push(&wh->queue, &woken, &wh->stop_requested);
+        }
     }
+
+    pthread_mutex_lock(&wh->sim_mutex);
+    pthread_cond_broadcast(&wh->lock_cv);
+    pthread_mutex_unlock(&wh->sim_mutex);
+}
+
+/* Non-blocking semaphore acquisition for Prevention ON:
+ * If a counting semaphore slot is free, acquire it immediately.
+ * If full, park the Order (Process) in WAITING and free the Robot (CPU)! */
+static bool try_acquire_sem_or_defer(WsWarehouse *wh,
+                                     WsRobot *robot,
+                                     WsOrder *order,
+                                     sem_t *sem,
+                                     atomic_int *used_ctr,
+                                     atomic_int *wait_ctr,
+                                     bool *robot_flag,
+                                     int wait_tag,
+                                     const char *label) {
+    if (*robot_flag) return true;
+
+    if (sem_trywait(sem) == 0) {
+        atomic_fetch_add(used_ctr, 1);
+        pthread_mutex_lock(&wh->robot_mutex);
+        *robot_flag = true;
+        pthread_mutex_unlock(&wh->robot_mutex);
+        return true;
+    }
+
+    double park_t = current_sim_time(wh);
+    bool parked = false;
+    int qpos = 0;
+
+    pthread_mutex_lock(&wh->robot_mutex);
+    /* Re-check inside robot_mutex to prevent lost wakeup with release_sem_slot() */
+    if (sem_trywait(sem) == 0) {
+        atomic_fetch_add(used_ctr, 1);
+        *robot_flag = true;
+        pthread_mutex_unlock(&wh->robot_mutex);
+        return true;
+    }
+
+    if (wh->waiting_count < wh->waiting_capacity) {
+        order->defer_count++;
+        order->waiting_item_id = wait_tag;
+        snprintf(order->waiting_item_name, WS_MAX_NAME_LEN, "%s", label);
+        order->wait_started_sim_sec = park_t;
+        order->assigned_robot_id = -1;
+        order->pcb.state = WS_PROC_WAITING;
+        order->pcb.assigned_cpu = -1;
+        order->pcb.quantum_used_ms = 0.0;
+        order->pcb.context_switches++;
+        snprintf(order->pcb.waiting_lock, sizeof(order->pcb.waiting_lock), "%s", label);
+        pcb_format_saved_ctx(order, "SEM_DEFER");
+
+        for (int k = 0; k < wh->waiting_count; k++) {
+            if (wh->waiting_orders[k].waiting_item_id == wait_tag) qpos++;
+        }
+        order->wait_queue_pos = qpos + 1;
+        wh->waiting_orders[wh->waiting_count++] = *order;
+
+        robot->defer_count++;
+        robot->context_switches++;
+        robot->target_item_id = -1;
+        robot->target_item_name[0] = '\0';
+        record_robot_event_locked(robot, "DEFER", order->id, wait_tag);
+        parked = true;
+    }
+    pthread_mutex_unlock(&wh->robot_mutex);
+
+    if (parked) {
+        pthread_mutex_lock(&wh->metrics_mutex);
+        wh->metrics.total_context_switches++;
+        wh->metrics.total_defers++;
+        pthread_mutex_unlock(&wh->metrics_mutex);
+
+        update_order_state(wh, order);
+        ws_trace_log(wh, "DEFER",
+                     "O#%d deferred to WAITING (%s full, pos=%d) — R%d stays free!",
+                     order->id, label, qpos + 1, robot->id);
+        set_robot_status(wh, robot, WS_ROBOT_IDLE, -1, NULL, 0.0, 0.0);
+        return false;
+    }
+
+    /* Fallback only if waiting_orders array is completely full */
+    return acquire_sem_interruptible(wh, robot, sem, used_ctr, wait_ctr, robot_flag, label);
 }
 
 /* Release a single order line's physical box mutex, signal its oldest FIFO waiter,
@@ -1084,13 +1209,38 @@ static void *robot_worker(void *arg) {
         for (int i = 0; i < order.line_count; i++) acq_order[i] = i;
         bool prevent = atomic_load(&wh->resources.prevent_deadlock);
 
+        /* If all lines are already picked (woken from Packing semaphore defer), skip to Phase 3 */
+        bool all_lines_picked = (order.line_count > 0);
+        for (int i = 0; i < order.line_count; i++) {
+            if (order.lines[i].qty - order.lines[i].picked_qty > 1e-9) {
+                all_lines_picked = false;
+                break;
+            }
+        }
+        if (all_lines_picked) {
+            goto phase_packing;
+        }
+
         /* Counting Semaphore: Pathway Gate (strict global hierarchy: Pathway -> Box -> Packing) */
-        if (!acquire_sem_interruptible(wh, robot,
-                                       &wh->resources.pathway_slots,
-                                       &wh->resources.pathway_used,
-                                       &wh->resources.pathway_waiters,
-                                       &robot->in_pathway,
-                                       "Pathway")) {
+        if (prevent) {
+            if (!try_acquire_sem_or_defer(wh, robot, &order,
+                                          &wh->resources.pathway_slots,
+                                          &wh->resources.pathway_used,
+                                          &wh->resources.pathway_waiters,
+                                          &robot->in_pathway,
+                                          -2, "Pathway")) {
+                if (atomic_load(&wh->stop_requested)) break;
+                if (atomic_load(&robot->abort_for_recovery)) {
+                    handle_victim_abort(wh, robot, &order);
+                }
+                continue;
+            }
+        } else if (!acquire_sem_interruptible(wh, robot,
+                                              &wh->resources.pathway_slots,
+                                              &wh->resources.pathway_used,
+                                              &wh->resources.pathway_waiters,
+                                              &robot->in_pathway,
+                                              "Pathway")) {
             if (atomic_load(&wh->stop_requested)) break;
             if (atomic_load(&robot->abort_for_recovery)) {
                 handle_victim_abort(wh, robot, &order);
@@ -1201,34 +1351,13 @@ static void *robot_worker(void *arg) {
                             break;
                         }
 
-                        if (!order.escalated) {
-                            deferred_order = true;
-                            deferred_item_id = line->item_id;
-                            snprintf(deferred_item_name, WS_MAX_NAME_LEN, "%s", line->item_name);
-                            break;
-                        }
-
-                        bool newly_waiting = false;
-                        pthread_mutex_lock(&wh->robot_mutex);
-                        if (robot->waiting_item_id != line->item_id) {
-                            robot->waiting_item_id = line->item_id;
-                            snprintf(robot->waiting_item_name, WS_MAX_NAME_LEN, "%s", line->item_name);
-                            newly_waiting = true;
-                        }
-                        robot->state = WS_ROBOT_WAITING_RESOURCE;
-                        pthread_mutex_unlock(&wh->robot_mutex);
-
-                        add_item_waiter(wh, line->item_id, robot->id);
-                        if (newly_waiting) {
-                            order.pcb.state = WS_PROC_WAITING;
-                            pcb_sync_locks(&order.pcb, &order, line->item_name);
-                            pcb_format_saved_ctx(&order, "WAITING_BOX");
-                            update_order_state(wh, &order);
-                            ws_trace_log(wh, "MUTEX_WAIT",
-                                         "R%d waiting for box '%s' (O#%d, holding 0 other locks)",
-                                         robot->id, line->item_name, order.id);
-                        }
-                        wait_brief_on_lock_cv(wh, 20);
+                        /* Prevention ON: NEVER hold robot idle (even if escalated)!
+                         * Park order in item's FIFO WAITING queue; scheduler VIP + turn token
+                         * handle anti-starvation without blocking the Robot (CPU). */
+                        deferred_order = true;
+                        deferred_item_id = line->item_id;
+                        snprintf(deferred_item_name, WS_MAX_NAME_LEN, "%s", line->item_name);
+                        break;
                     }
 
                     if (atomic_load(&wh->stop_requested) || aborted_victim || deferred_order || failed_stock) {
@@ -1504,14 +1633,12 @@ static void *robot_worker(void *arg) {
                 }
 
                 /* Mutex contended (EBUSY):
-                 * - Prevention ON & not yet escalated: DO NOT HOLD ROBOT IDLE!
+                 * - Prevention ON (including escalated orders): DO NOT HOLD ROBOT IDLE!
                  *   Release held locks + pathway slot, save PCB, park order in item's FIFO
                  *   WAITING queue, and immediately switch robot to another READY order!
-                 *   (Zero extra threads; holder signals wakeup directly on unlock.)
-                 * - Prevention ON & escalated multi-item order: canonical-order wait so
-                 *   single-item streams can never starve it forever (still deadlock-free!).
+                 *   Anti-starvation is handled by scheduler VIP (escalated) + turn tokens.
                  * - Prevention OFF: hold-and-wait blocking + WFG DFS cycle detection. */
-                if (prevent && !order.escalated) {
+                if (prevent) {
                     deferred_order = true;
                     deferred_item_id = line->item_id;
                     snprintf(deferred_item_name, WS_MAX_NAME_LEN, "%s", line->item_name);
@@ -1915,18 +2042,29 @@ static void *robot_worker(void *arg) {
         }
 
         /* Phase 3: PACKAGING (bounded by packing_slots counting semaphore) */
+    phase_packing:
         order.preempt_reserved = false;
         pthread_mutex_lock(&wh->robot_mutex);
         robot->target_item_id = -1;
         robot->target_item_name[0] = '\0';
         pthread_mutex_unlock(&wh->robot_mutex);
 
-        if (!acquire_sem_interruptible(wh, robot,
-                                       &wh->resources.packing_slots,
-                                       &wh->resources.packing_used,
-                                       &wh->resources.packing_waiters,
-                                       &robot->in_packing,
-                                       "Packing")) {
+        if (prevent) {
+            if (!try_acquire_sem_or_defer(wh, robot, &order,
+                                          &wh->resources.packing_slots,
+                                          &wh->resources.packing_used,
+                                          &wh->resources.packing_waiters,
+                                          &robot->in_packing,
+                                          -3, "Packing")) {
+                if (atomic_load(&wh->stop_requested)) break;
+                continue;
+            }
+        } else if (!acquire_sem_interruptible(wh, robot,
+                                              &wh->resources.packing_slots,
+                                              &wh->resources.packing_used,
+                                              &wh->resources.packing_waiters,
+                                              &robot->in_packing,
+                                              "Packing")) {
             if (atomic_load(&wh->stop_requested)) break;
         }
         set_robot_status(wh, robot, WS_ROBOT_PACKING,
