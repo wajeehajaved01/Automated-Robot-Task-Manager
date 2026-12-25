@@ -936,8 +936,7 @@ void ws_workspace_open_config_dialog(WsWorkspace *ws)
     /* Scheduling Algorithm */
     gtk_box_append(GTK_BOX(content), make_label("ACTIVE SCHEDULING ALGORITHM", "ws-section-kicker"));
     GtkStringList *algos = gtk_string_list_new(ALGO_NAMES);
-    dlg->algo_dropdown = gtk_drop_down_new(G_LIST_MODEL(algos), NULL);
-    g_object_unref(algos);
+    dlg->algo_dropdown = gtk_drop_down_new(G_LIST_MODEL(algos), NULL); /* transfers ownership */
     gtk_drop_down_set_selected(GTK_DROP_DOWN(dlg->algo_dropdown), (guint)snap.active_algo);
     gtk_box_append(GTK_BOX(content), dlg->algo_dropdown);
 
@@ -2269,8 +2268,7 @@ static GtkWidget *build_col1_intake(WsWorkspace *ws)
 
     GtkWidget *gen_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     GtkStringList *cnt_list = gtk_string_list_new(GEN_COUNTS);
-    ws->gen_count_dropdown = gtk_drop_down_new(G_LIST_MODEL(cnt_list), NULL);
-    g_object_unref(cnt_list);
+    ws->gen_count_dropdown = gtk_drop_down_new(G_LIST_MODEL(cnt_list), NULL); /* transfers ownership */
     gtk_drop_down_set_selected(GTK_DROP_DOWN(ws->gen_count_dropdown), 0);
     gtk_widget_set_size_request(ws->gen_count_dropdown, 74, -1);
 

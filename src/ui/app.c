@@ -214,8 +214,7 @@ static void open_create_dialog(WsApp *app)
     GtkWidget *robots = gtk_spin_button_new_with_range(1, WS_MAX_ROBOTS_TRACKED, 1);
     static const gchar *const algos[] = { "FCFS", "SJF", "PRIORITY", "RR", NULL };
     GtkStringList *algo_list = gtk_string_list_new(algos);
-    GtkWidget *algo_dd = gtk_drop_down_new(G_LIST_MODEL(algo_list), NULL);
-    g_object_unref(algo_list);
+    GtkWidget *algo_dd = gtk_drop_down_new(G_LIST_MODEL(algo_list), NULL); /* transfers ownership */
 
     GtkWidget *radio_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     GtkWidget *r_on = gtk_check_button_new_with_label(
