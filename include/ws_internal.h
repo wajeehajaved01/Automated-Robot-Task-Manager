@@ -23,6 +23,14 @@ bool ws_wfg_detect_cycle(WsWarehouse *wh,
                          char *out_chain,
                          size_t chain_sz);
 
+/* Snapshot of item lock availability passed to scheduler without nesting mutexes */
+typedef struct {
+    int holder_robot_id[WS_MAX_ITEMS];
+    int turn_order_id[WS_MAX_ITEMS];
+    double turn_expires_sim_sec[WS_MAX_ITEMS];
+    bool enabled;                           /* True = prefer non-contended orders (Prevention ON) */
+} WsLockAvailTable;
+
 /* Scheduler & Queue internals (scheduler.c) */
 WsStatus ws_queue_init(WsOrderQueue *q, int capacity);
 void ws_queue_destroy(WsOrderQueue *q);
@@ -35,11 +43,23 @@ bool ws_queue_pop_eligible(WsOrderQueue *q,
                            WsSchedAlgo algo,
                            double sim_time_sec,
                            WsOrder *out_order);
+bool ws_queue_pop_eligible_ex(WsOrderQueue *q,
+                              WsSchedAlgo algo,
+                              double sim_time_sec,
+                              const WsLockAvailTable *lock_tbl,
+                              WsOrder *out_order);
 int ws_queue_snapshot_ordered(WsOrderQueue *q,
                               WsSchedAlgo algo,
                               WsOrder *out_orders,
                               int max_orders);
+int ws_queue_snapshot_ordered_ex(WsOrderQueue *q,
+                                 WsSchedAlgo algo,
+                                 double sim_time_sec,
+                                 const WsLockAvailTable *lock_tbl,
+                                 WsOrder *out_orders,
+                                 int max_orders);
 void ws_queue_apply_aging(WsOrderQueue *q, uint64_t now_ms);
+void ws_queue_apply_aging_sim(WsOrderQueue *q, double sim_time_sec);
 void ws_queue_clear(WsOrderQueue *q);
 void ws_queue_wake_all(WsOrderQueue *q);
 

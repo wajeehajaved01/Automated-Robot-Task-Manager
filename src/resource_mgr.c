@@ -53,6 +53,10 @@ WsStatus ws_res_init(WsResourceMgr *rm, int pathway_cap, int packing_cap) {
 
     rm->pathway_capacity = pathway_cap;
     rm->packing_capacity = packing_cap;
+    atomic_init(&rm->pathway_used, 0);
+    atomic_init(&rm->packing_used, 0);
+    atomic_init(&rm->pathway_waiters, 0);
+    atomic_init(&rm->packing_waiters, 0);
     /* Default ON: Strict Canonical Lock Ordering (Deadlock Prevention) */
     atomic_init(&rm->prevent_deadlock, true);
     atomic_init(&rm->deadlock_detected, false);

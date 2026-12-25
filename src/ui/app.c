@@ -219,7 +219,7 @@ static void open_create_dialog(WsApp *app)
 
     GtkWidget *radio_card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
     GtkWidget *r_on = gtk_check_button_new_with_label(
-        "ON  — Canonical Lock Ordering (breaks Circular Wait)");
+        "ON  — 1 Box Lock per Robot + Upfront Reserve (zero Hold & Wait)");
     GtkWidget *r_off = gtk_check_button_new_with_label(
         "OFF — Raw order sequence (triggers WFG Deadlock demo)");
     gtk_check_button_set_group(GTK_CHECK_BUTTON(r_off), GTK_CHECK_BUTTON(r_on));

@@ -1,5 +1,6 @@
 #include "ui/workspace.h"
 #include "ui/header.h"
+#include "ui/warehouse_canvas.h"
 
 #include <math.h>
 #include <stdio.h>
@@ -22,6 +23,12 @@ typedef struct {
     gboolean in_deadlock;
     gboolean low_stock;
 } WsInvBarData;
+
+typedef struct {
+    double frac;
+    gboolean active;
+    gboolean is_warn;
+} WsQuantumBarData;
 
 typedef struct {
     WsWorkspace *ws;
@@ -63,6 +70,8 @@ struct WsWorkspace {
     GtkWidget *wh_label;
     GtkWidget *algo_badge;
     GtkWidget *deadlock_badge;
+    GtkWidget *path_sem_badge;
+    GtkWidget *pack_sem_badge;
     GtkWidget *play_pause_btn;
     GtkWidget *reset_btn;
     GtkWidget *clock_label;
@@ -94,15 +103,29 @@ struct WsWorkspace {
     int inv_count;
     char inv_sig[1024];
 
-    /* Col 2: Ready Queue & Scheduled Arrivals */
+    /* Col 2: Ready Queue, Waiting (Mutex Signal Queue) & Scheduled Arrivals */
     GtkWidget *ready_count_label;
     GtkWidget *ready_list_box;
+    GtkWidget *waiting_count_label;
+    GtkWidget *waiting_list_box;
     GtkWidget *scheduled_count_label;
     GtkWidget *scheduled_list_box;
 
-    /* Col 3: Robot Fulfillment Bay */
+    /* Col 3: Animated Warehouse Floor + Robot Fulfillment Bay */
+    WsWarehouseCanvas *canvas;
+    GtkWidget *inline_canvas_slot;
+    GtkWidget *col3_fs_btn;
+    GtkWidget *hdr_fs_btn;
     GtkWidget *robot_count_label;
     GtkWidget *robot_bay_box;
+
+    /* Full-Screen Live Warehouse Floor view */
+    gboolean is_canvas_fullscreen;
+    GtkWidget *pipeline_canvas;
+    GtkWidget *bottom_drawer_widget;
+    GtkWidget *fullscreen_host;
+    GtkWidget *fs_canvas_slot;
+    GtkWidget *fs_hud_label;
 
     /* Col 4: Read-only Live Inventory Dock */
     GtkWidget *inv_dock_box;
@@ -113,6 +136,11 @@ struct WsWorkspace {
     GtkWidget *drawer_toggle_label;
     GtkWidget *drawer_body;
     GtkWidget *drawer_notebook;
+    GtkWidget *pcb_state_new_lbl;
+    GtkWidget *pcb_state_ready_lbl;
+    GtkWidget *pcb_state_run_lbl;
+    GtkWidget *pcb_state_wait_lbl;
+    GtkWidget *pcb_state_term_lbl;
     GtkWidget *pcb_list_box;
     GtkWidget *completed_list_box;
     GtkWidget *failed_list_box;
@@ -257,6 +285,43 @@ static void draw_inventory_bar(GtkDrawingArea *area, cairo_t *cr,
         cairo_set_line_width(cr, 1.5);
         cairo_rectangle(cr, 0.5, 0.5, width - 1.0, height - 1.0);
         cairo_stroke(cr);
+    }
+}
+
+/* Mini sleek Time-Quantum / Slice Bar for PCBs */
+static void draw_quantum_bar(GtkDrawingArea *area, cairo_t *cr,
+                             int width, int height, gpointer user_data)
+{
+    WsQuantumBarData *q = (WsQuantumBarData *)user_data;
+    (void)area;
+
+    cairo_set_source_rgb(cr, 0.0, 0.08, 0.12);
+    cairo_rectangle(cr, 0, 0, width, height);
+    cairo_fill(cr);
+
+    if (q && q->frac > 0.005) {
+        double f = q->frac > 1.0 ? 1.0 : q->frac;
+        if (q->is_warn) {
+            cairo_set_source_rgb(cr, 1.0, 0.75, 0.06);
+        } else if (q->active) {
+            cairo_set_source_rgb(cr, 0.02, 0.65, 0.96);
+        } else {
+            cairo_set_source_rgb(cr, 0.36, 0.55, 0.62);
+        }
+        cairo_rectangle(cr, 0, 0, f * (double)width, height);
+        cairo_fill(cr);
+    }
+}
+
+static const gchar *proc_state_badge_css(WsProcState st)
+{
+    switch (st) {
+        case WS_PROC_NEW:        return "ws-pbadge-new";
+        case WS_PROC_READY:      return "ws-pbadge-ready";
+        case WS_PROC_RUNNING:    return "ws-pbadge-run";
+        case WS_PROC_WAITING:    return "ws-pbadge-wait";
+        case WS_PROC_TERMINATED: return "ws-pbadge-term";
+        default:                 return "ws-pbadge-term";
     }
 }
 
@@ -652,6 +717,91 @@ static void on_switch_ws_clicked(GtkButton *btn, gpointer user_data)
     }
 }
 
+static void set_canvas_fullscreen(WsWorkspace *ws, gboolean enable)
+{
+    if (!ws || !ws->canvas || !ws->inline_canvas_slot || !ws->fs_canvas_slot) return;
+    if (ws->is_canvas_fullscreen == enable) return;
+
+    ws->is_canvas_fullscreen = enable;
+    GtkWidget *cw = ws_warehouse_canvas_get_widget(ws->canvas);
+    g_object_ref(cw);
+    if (enable) {
+        gtk_box_remove(GTK_BOX(ws->inline_canvas_slot), cw);
+        gtk_box_append(GTK_BOX(ws->fs_canvas_slot), cw);
+        gtk_widget_set_visible(ws->pipeline_canvas, FALSE);
+        gtk_widget_set_visible(ws->bottom_drawer_widget, FALSE);
+        gtk_widget_set_visible(ws->fullscreen_host, TRUE);
+        ws_warehouse_canvas_set_expanded(ws->canvas, TRUE);
+        if (ws->hdr_fs_btn) {
+            gtk_button_set_label(GTK_BUTTON(ws->hdr_fs_btn), "Exit Full Screen");
+            gtk_widget_add_css_class(ws->hdr_fs_btn, "ws-btn-fullscreen-active");
+        }
+        if (ws->col3_fs_btn) {
+            gtk_button_set_label(GTK_BUTTON(ws->col3_fs_btn), "Exit Full Screen");
+        }
+        if (ws->parent) {
+            gtk_window_fullscreen(ws->parent);
+        }
+    } else {
+        gtk_box_remove(GTK_BOX(ws->fs_canvas_slot), cw);
+        gtk_box_append(GTK_BOX(ws->inline_canvas_slot), cw);
+        gtk_widget_set_visible(ws->fullscreen_host, FALSE);
+        gtk_widget_set_visible(ws->pipeline_canvas, TRUE);
+        gtk_widget_set_visible(ws->bottom_drawer_widget, TRUE);
+        ws_warehouse_canvas_set_expanded(ws->canvas, FALSE);
+        if (ws->hdr_fs_btn) {
+            gtk_button_set_label(GTK_BUTTON(ws->hdr_fs_btn), "\xE2\x9B\xB6 Full Screen");
+            gtk_widget_remove_css_class(ws->hdr_fs_btn, "ws-btn-fullscreen-active");
+        }
+        if (ws->col3_fs_btn) {
+            gtk_button_set_label(GTK_BUTTON(ws->col3_fs_btn), "\xE2\x9B\xB6 Full Screen");
+        }
+        if (ws->parent) {
+            gtk_window_unfullscreen(ws->parent);
+        }
+    }
+    g_object_unref(cw);
+}
+
+static void on_fullscreen_btn_clicked(GtkButton *btn, gpointer user_data)
+{
+    WsWorkspace *ws = (WsWorkspace *)user_data;
+    (void)btn;
+    set_canvas_fullscreen(ws, !ws->is_canvas_fullscreen);
+}
+
+static void on_canvas_double_click(GtkGestureClick *gesture, gint n_press,
+                                   gdouble x, gdouble y, gpointer user_data)
+{
+    WsWorkspace *ws = (WsWorkspace *)user_data;
+    (void)gesture;
+    (void)x;
+    (void)y;
+    if (n_press == 2) {
+        set_canvas_fullscreen(ws, !ws->is_canvas_fullscreen);
+    }
+}
+
+static gboolean on_fs_key_pressed(GtkEventControllerKey *ctrl,
+                                  guint keyval, guint keycode,
+                                  GdkModifierType state, gpointer user_data)
+{
+    WsWorkspace *ws = (WsWorkspace *)user_data;
+    (void)ctrl;
+    (void)keycode;
+    (void)state;
+    if (!ws || !ws->warehouse) return FALSE;
+    if (keyval == GDK_KEY_F11) {
+        set_canvas_fullscreen(ws, !ws->is_canvas_fullscreen);
+        return TRUE;
+    }
+    if (keyval == GDK_KEY_Escape && ws->is_canvas_fullscreen) {
+        set_canvas_fullscreen(ws, FALSE);
+        return TRUE;
+    }
+    return FALSE;
+}
+
 static void on_open_config_clicked(GtkButton *btn, gpointer user_data)
 {
     (void)btn;
@@ -818,7 +968,7 @@ void ws_workspace_open_config_dialog(WsWorkspace *ws)
     gtk_widget_add_css_class(radio_card, "ws-modal-card");
 
     dlg->radio_on = gtk_check_button_new_with_label(
-        "ON  — Strict Canonical Lock Ordering (breaks Circular Wait)");
+        "ON  — 1 Box Lock per Robot + Upfront Reserve (zero Hold & Wait)");
     dlg->radio_off = gtk_check_button_new_with_label(
         "OFF — Unprotected raw order sequence (enables WFG deadlock demo)");
     gtk_check_button_set_group(GTK_CHECK_BUTTON(dlg->radio_off),
@@ -832,7 +982,7 @@ void ws_workspace_open_config_dialog(WsWorkspace *ws)
 
     dlg->lock_note = make_label(
         can_edit
-            ? "Note: Canonical lock ordering is Deadlock PREVENTION (distinct from Banker's Algorithm avoidance)."
+            ? "ON reserves all order items atomically in memory, then locks strictly 1 physical box at a time (breaks Hold & Wait). OFF holds multiple locks for WFG deadlock demo."
             : "Locked while simulation is actively running with held locks. Pause or Reset first to change.",
         can_edit ? "ws-helper-muted" : "ws-warn-amber");
 
@@ -1164,18 +1314,40 @@ static void render_ready_queue(WsWorkspace *ws, const WsSnapshot *snap)
         GtkWidget *card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
         gtk_widget_add_css_class(card, "ws-queue-card");
         if (i == 0) gtk_widget_add_css_class(card, "ws-queue-next");
+        if (o->has_waiter_turn) gtk_widget_add_css_class(card, "ws-queue-turn");
+        else if (o->escalated) gtk_widget_add_css_class(card, "ws-queue-esc");
 
-        GtkWidget *top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+        GtkWidget *top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+        char pos_txt[12];
+        snprintf(pos_txt, sizeof(pos_txt), "#%d", i + 1);
+        gtk_box_append(GTK_BOX(top), make_label(pos_txt, "ws-queue-pos"));
+
         char title[32];
         snprintf(title, sizeof(title), "O#%d", o->id);
         GtkWidget *tl = make_label(title, "ws-card-id");
         gtk_widget_set_hexpand(tl, TRUE);
-
-        char prio_txt[16];
-        snprintf(prio_txt, sizeof(prio_txt), "P%d", o->priority);
-        GtkWidget *pl = gtk_label_new(prio_txt);
-        gtk_widget_add_css_class(pl, "ws-prio-pill");
         gtk_box_append(GTK_BOX(top), tl);
+
+        if (o->has_waiter_turn) {
+            GtkWidget *tb = gtk_label_new("TURN");
+            gtk_widget_add_css_class(tb, "ws-turn-pill");
+            gtk_widget_set_tooltip_text(tb, "Woken by lock-unlock signal (logical baton pass)");
+            gtk_box_append(GTK_BOX(top), tb);
+        } else if (o->escalated) {
+            GtkWidget *eb = gtk_label_new("ESC");
+            gtk_widget_add_css_class(eb, "ws-esc-pill");
+            gtk_widget_set_tooltip_text(eb, "Multi-item anti-starvation escalation active");
+            gtk_box_append(GTK_BOX(top), eb);
+        }
+
+        char prio_txt[28];
+        if (o->aging_boost > 0) {
+            snprintf(prio_txt, sizeof(prio_txt), "P%d+%d", o->base_priority, o->aging_boost);
+        } else {
+            snprintf(prio_txt, sizeof(prio_txt), "P%d", o->priority);
+        }
+        GtkWidget *pl = gtk_label_new(prio_txt);
+        gtk_widget_add_css_class(pl, o->aging_boost > 0 ? "ws-prio-pill-aged" : "ws-prio-pill");
         gtk_box_append(GTK_BOX(top), pl);
         gtk_box_append(GTK_BOX(card), top);
 
@@ -1186,17 +1358,79 @@ static void render_ready_queue(WsWorkspace *ws, const WsSnapshot *snap)
         /* Progressive disclosure: show saved PCB / retry / preempt info when relevant */
         if (o->retry_after_sec > snap->sim_time_sec + 1e-6) {
             char rb[96];
-            snprintf(rb, sizeof(rb), "Retry %.1fs  \xC2\xB7  PCB CS %d",
-                     o->retry_after_sec - snap->sim_time_sec, o->pcb.context_switches);
+            snprintf(rb, sizeof(rb), "Retry %.1fs  \xC2\xB7  PCB CS %d  \xC2\xB7  RB %d",
+                     o->retry_after_sec - snap->sim_time_sec, o->pcb.context_switches, o->rollback_count);
             gtk_box_append(GTK_BOX(card), make_label(rb, "ws-warn-amber"));
         } else if (o->pcb.context_switches > 0 || o->progress_pct > 0.5) {
-            char pb[96];
-            snprintf(pb, sizeof(pb), "Saved PCB  \xC2\xB7  PC L%d:U%.0f  \xC2\xB7  CS %d",
-                     o->pcb.pc_line, o->pcb.pc_unit, o->pcb.context_switches);
+            char pb[112];
+            snprintf(pb, sizeof(pb), "Saved PCB  \xC2\xB7  PC L%d:U%.0f  \xC2\xB7  CS %d%s",
+                     o->pcb.pc_line, o->pcb.pc_unit, o->pcb.context_switches,
+                     o->preempt_reserved ? "  \xC2\xB7  Rsvd" : "");
             gtk_box_append(GTK_BOX(card), make_label(pb, "ws-chip-info"));
         }
 
         gtk_box_append(GTK_BOX(ws->ready_list_box), card);
+    }
+}
+
+static void render_waiting_queue(WsWorkspace *ws, const WsSnapshot *snap)
+{
+    if (!ws->waiting_list_box || !ws->waiting_count_label) return;
+
+    char count_buf[24];
+    snprintf(count_buf, sizeof(count_buf), "%d", snap->waiting_order_count);
+    gtk_label_set_text(GTK_LABEL(ws->waiting_count_label), count_buf);
+
+    clear_container(ws->waiting_list_box);
+    if (snap->waiting_order_count == 0) {
+        gtk_box_append(GTK_BOX(ws->waiting_list_box),
+                       make_label("No parked orders", "ws-empty-hint"));
+        return;
+    }
+
+    int limit = (snap->waiting_order_count > 25) ? 25 : snap->waiting_order_count;
+    for (int i = 0; i < limit; i++) {
+        const WsOrder *o = &snap->waiting_orders[i];
+        GtkWidget *card = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+        gtk_widget_add_css_class(card, "ws-wait-card");
+
+        GtkWidget *top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+        char qpos[16];
+        snprintf(qpos, sizeof(qpos), "#%d", o->wait_queue_pos > 0 ? o->wait_queue_pos : i + 1);
+        gtk_box_append(GTK_BOX(top), make_label(qpos, "ws-wait-pos"));
+
+        char title[32];
+        snprintf(title, sizeof(title), "O#%d", o->id);
+        GtkWidget *tl = make_label(title, "ws-card-id");
+        gtk_widget_set_hexpand(tl, TRUE);
+        gtk_box_append(GTK_BOX(top), tl);
+
+        double waited = snap->sim_time_sec - o->wait_started_sim_sec;
+        if (waited < 0.0) waited = 0.0;
+        char wtime[24];
+        snprintf(wtime, sizeof(wtime), "%.1fs", waited);
+        gtk_box_append(GTK_BOX(top), make_label(wtime, "ws-wait-time"));
+        gtk_box_append(GTK_BOX(card), top);
+
+        GtkWidget *chips = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
+        char wlbl[96];
+        snprintf(wlbl, sizeof(wlbl), "Awaits: %s",
+                 o->waiting_item_name[0] ? o->waiting_item_name : "mutex");
+        gtk_box_append(GTK_BOX(chips), make_label(wlbl, "ws-chip-wait"));
+
+        if (o->defer_count > 0) {
+            char df[28];
+            snprintf(df, sizeof(df), "Defer %d", o->defer_count);
+            gtk_box_append(GTK_BOX(chips), make_label(df, "ws-prio-pill"));
+        }
+        gtk_box_append(GTK_BOX(card), chips);
+
+        char pb[96];
+        snprintf(pb, sizeof(pb), "PCB WAITING  \xC2\xB7  PC L%d:U%.0f  \xC2\xB7  CS %d",
+                 o->pcb.pc_line, o->pcb.pc_unit, o->pcb.context_switches);
+        gtk_box_append(GTK_BOX(card), make_label(pb, "ws-card-meta"));
+
+        gtk_box_append(GTK_BOX(ws->waiting_list_box), card);
     }
 }
 
@@ -1303,7 +1537,7 @@ static void render_robot_bay(WsWorkspace *ws, const WsSnapshot *snap)
             gtk_widget_add_css_class(pbar, r->in_deadlock_cycle ? "ws-pbar-danger" : "ws-pbar");
             gtk_box_append(GTK_BOX(card), pbar);
 
-            /* Compact live PCB readout for the running process */
+            /* Compact live PCB mini-card with quantum slice bar */
             const WsOrder *active_o = NULL;
             for (int oi = snap->order_count - 1; oi >= 0; oi--) {
                 if (snap->orders[oi].id == r->current_order_id) {
@@ -1312,23 +1546,64 @@ static void render_robot_bay(WsWorkspace *ws, const WsSnapshot *snap)
                 }
             }
             if (active_o != NULL) {
+                GtkWidget *pcb_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+                gtk_widget_add_css_class(pcb_box, "ws-pcb-card");
+
+                GtkWidget *pcb_top = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+                GtkWidget *pbadge = gtk_label_new(waresync_proc_state_to_str(active_o->pcb.state));
+                gtk_widget_add_css_class(pbadge, "ws-pbadge");
+                gtk_widget_add_css_class(pbadge, proc_state_badge_css(active_o->pcb.state));
+                gtk_box_append(GTK_BOX(pcb_top), pbadge);
+
                 char pcb_line[160];
                 snprintf(pcb_line, sizeof(pcb_line),
-                         "PCB PID %d  \xC2\xB7  %s  \xC2\xB7  PC L%d:U%.0f  \xC2\xB7  CPU %.0fms  \xC2\xB7  CS %d",
+                         "PID %d  \xC2\xB7  PC L%d:U%.0f  \xC2\xB7  CPU %.0fms  \xC2\xB7  CS %d",
                          active_o->pcb.pid,
-                         waresync_proc_state_to_str(active_o->pcb.state),
                          active_o->pcb.pc_line,
                          active_o->pcb.pc_unit,
                          active_o->pcb.cpu_time_ms,
                          active_o->pcb.context_switches);
-                gtk_box_append(GTK_BOX(card), make_label(pcb_line, "ws-pcb-mini"));
+                GtkWidget *plbl = make_label(pcb_line, "ws-pcb-mini-text");
+                gtk_widget_set_hexpand(plbl, TRUE);
+                gtk_box_append(GTK_BOX(pcb_top), plbl);
+                gtk_box_append(GTK_BOX(pcb_box), pcb_top);
+
+                int qlim = active_o->pcb.quantum_limit_ms > 0
+                               ? active_o->pcb.quantum_limit_ms : snap->rr_quantum_ms;
+                double qfrac = (qlim > 0) ? CLAMP(active_o->pcb.quantum_used_ms / (double)qlim, 0.0, 1.0) : 0.0;
+                GtkWidget *qrow = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+                char qtxt[36];
+                snprintf(qtxt, sizeof(qtxt), "Q %.0f/%dms", active_o->pcb.quantum_used_ms, qlim);
+                gtk_box_append(GTK_BOX(qrow), make_label(qtxt, "ws-pcb-q-lbl"));
+
+                WsQuantumBarData *qd = g_new0(WsQuantumBarData, 1);
+                qd->frac = qfrac;
+                qd->active = (active_o->pcb.state == WS_PROC_RUNNING);
+                qd->is_warn = (qfrac >= 0.80);
+                GtkWidget *qbar = gtk_drawing_area_new();
+                gtk_widget_set_hexpand(qbar, TRUE);
+                gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(qbar), 5);
+                gtk_widget_set_size_request(qbar, 60, 5);
+                gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(qbar), draw_quantum_bar, qd, g_free);
+                gtk_widget_set_valign(qbar, GTK_ALIGN_CENTER);
+                gtk_box_append(GTK_BOX(qrow), qbar);
+                gtk_box_append(GTK_BOX(pcb_box), qrow);
+
+                gtk_box_append(GTK_BOX(card), pcb_box);
             }
         }
 
-        /* Lock chips — ONLY shown when holding or waiting (zero idle noise!) */
-        if (r->held_count > 0 || (r->waiting_item_id >= 0 && r->waiting_item_name[0] != '\0')) {
-            GtkWidget *locks_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+        /* Lock & Semaphore chips — ONLY shown when holding/waiting (zero idle noise!) */
+        if (r->held_count > 0 || r->in_pathway || r->in_packing ||
+            (r->waiting_item_id >= 0 && r->waiting_item_name[0] != '\0')) {
+            GtkWidget *locks_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 5);
             gtk_widget_add_css_class(locks_row, "ws-locks-row");
+            if (r->in_pathway) {
+                gtk_box_append(GTK_BOX(locks_row), make_label("PATH SEM", "ws-chip-sem"));
+            }
+            if (r->in_packing) {
+                gtk_box_append(GTK_BOX(locks_row), make_label("PACK SEM", "ws-chip-sem"));
+            }
             if (r->held_count > 0) {
                 char held[140];
                 held[0] = '\0';
@@ -1339,7 +1614,8 @@ static void render_robot_bay(WsWorkspace *ws, const WsSnapshot *snap)
                     if (w > 0 && (size_t)w < sizeof(held) - off) off += (size_t)w;
                 }
                 char hchip[160];
-                snprintf(hchip, sizeof(hchip), "Held: %s", held);
+                snprintf(hchip, sizeof(hchip),
+                         (r->held_count == 1) ? "Box Lock: %s" : "Held: %s", held);
                 gtk_box_append(GTK_BOX(locks_row), make_label(hchip, "ws-chip-held"));
             }
             if (r->waiting_item_id >= 0 && r->waiting_item_name[0] != '\0') {
@@ -1351,14 +1627,17 @@ static void render_robot_bay(WsWorkspace *ws, const WsSnapshot *snap)
             gtk_box_append(GTK_BOX(card), locks_row);
         }
 
-        /* Completed counter only shown once robot has done work (progressive disclosure) */
-        if (r->tasks_completed > 0 || r->rollback_count > 0) {
-            char stxt[64];
+        /* Activity counters shown once robot has done any work */
+        if (r->tasks_completed > 0 || r->rollback_count > 0 ||
+            r->defer_count > 0 || r->signals_sent > 0) {
+            char stxt[112];
+            snprintf(stxt, sizeof(stxt), "Done %d  \xC2\xB7  Defers %d  \xC2\xB7  Signals %d%s",
+                     r->tasks_completed, r->defer_count, r->signals_sent,
+                     r->rollback_count > 0 ? "  \xC2\xB7  RB" : "");
             if (r->rollback_count > 0) {
-                snprintf(stxt, sizeof(stxt), "Done %d  \xC2\xB7  Rollbacks %d",
-                         r->tasks_completed, r->rollback_count);
-            } else {
-                snprintf(stxt, sizeof(stxt), "Done %d", r->tasks_completed);
+                snprintf(stxt, sizeof(stxt),
+                         "Done %d  \xC2\xB7  Defers %d  \xC2\xB7  Signals %d  \xC2\xB7  RB %d",
+                         r->tasks_completed, r->defer_count, r->signals_sent, r->rollback_count);
             }
             gtk_box_append(GTK_BOX(card), make_label(stxt, "ws-card-meta"));
         }
@@ -1434,6 +1713,19 @@ static void render_inventory_dock(WsWorkspace *ws, const WsSnapshot *snap)
             GtkWidget *lkb = gtk_label_new(lk);
             gtk_widget_add_css_class(lkb, it->in_deadlock_cycle ? "ws-chip-deadlock" : "ws-chip-held");
             gtk_box_append(GTK_BOX(meta), lkb);
+        } else if (it->turn_order_id > 0) {
+            char tk[28];
+            snprintf(tk, sizeof(tk), "Turn: O#%d", it->turn_order_id);
+            GtkWidget *tkb = gtk_label_new(tk);
+            gtk_widget_add_css_class(tkb, "ws-turn-pill");
+            gtk_box_append(GTK_BOX(meta), tkb);
+        }
+        if (it->queued_waiter_count > 0) {
+            char qw[20];
+            snprintf(qw, sizeof(qw), "%dW", it->queued_waiter_count);
+            GtkWidget *qwb = gtk_label_new(qw);
+            gtk_widget_add_css_class(qwb, "ws-chip-wait");
+            gtk_box_append(GTK_BOX(meta), qwb);
         }
         if (is_low) {
             GtkWidget *lb = gtk_label_new("LOW");
@@ -1456,60 +1748,150 @@ static void render_bottom_drawer(WsWorkspace *ws, const WsSnapshot *snap)
             snap->orders[i].state == WS_ORDER_FAILED_DEADLOCK) failed++;
     }
 
-    char toggle_txt[160];
+    char toggle_txt[180];
     snprintf(toggle_txt, sizeof(toggle_txt),
-             "%s  Activity & Logs   \xC2\xB7   Done %d   \xC2\xB7   Failed %d   \xC2\xB7   CS %d   \xC2\xB7   Events %d",
+             "%s  Activity, PCB & Logs   \xC2\xB7   Done %d   \xC2\xB7   Failed %d   \xC2\xB7   Wait %d   \xC2\xB7   CS %d   \xC2\xB7   Sig %d   \xC2\xB7   Events %d",
              ws->drawer_expanded ? "\xE2\x96\xBC" : "\xE2\x96\xB2",
-             completed, failed, snap->metrics.total_context_switches, snap->trace_count);
+             completed, failed, snap->waiting_order_count,
+             snap->metrics.total_context_switches, snap->metrics.total_signals, snap->trace_count);
     gtk_label_set_text(GTK_LABEL(ws->drawer_toggle_label), toggle_txt);
 
     if (!ws->drawer_expanded) return;
 
-    /* Live PCB Table (active & recent processes, newest/active first) */
+    /* 5-state OS Process Lifecycle counters */
+    int cnt_new = 0, cnt_ready = 0, cnt_run = 0, cnt_wait = 0, cnt_term = 0;
+    for (int i = 0; i < snap->order_count; i++) {
+        switch (snap->orders[i].pcb.state) {
+            case WS_PROC_NEW:        cnt_new++; break;
+            case WS_PROC_READY:      cnt_ready++; break;
+            case WS_PROC_RUNNING:    cnt_run++; break;
+            case WS_PROC_WAITING:    cnt_wait++; break;
+            case WS_PROC_TERMINATED: cnt_term++; break;
+            default: break;
+        }
+    }
+    if (ws->pcb_state_new_lbl) {
+        char b[32];
+        snprintf(b, sizeof(b), "NEW  %d", cnt_new);
+        gtk_label_set_text(GTK_LABEL(ws->pcb_state_new_lbl), b);
+        snprintf(b, sizeof(b), "READY  %d", cnt_ready);
+        gtk_label_set_text(GTK_LABEL(ws->pcb_state_ready_lbl), b);
+        snprintf(b, sizeof(b), "RUNNING  %d", cnt_run);
+        gtk_label_set_text(GTK_LABEL(ws->pcb_state_run_lbl), b);
+        snprintf(b, sizeof(b), "WAITING  %d", cnt_wait);
+        gtk_label_set_text(GTK_LABEL(ws->pcb_state_wait_lbl), b);
+        snprintf(b, sizeof(b), "TERMINATED  %d", cnt_term);
+        gtk_label_set_text(GTK_LABEL(ws->pcb_state_term_lbl), b);
+    }
+
+    /* Live PCB Table (styled structured rows, active non-terminated first) */
     if (ws->pcb_list_box) {
         clear_container(ws->pcb_list_box);
-        gtk_box_append(GTK_BOX(ws->pcb_list_box),
-                       make_label("PID    STATE        CPU   PC          PRIO  CPUms   Q(ms)       CS   LOCKS           SAVED CONTEXT",
-                                  "ws-pcb-header"));
+
+        GtkWidget *hdr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+        gtk_widget_add_css_class(hdr, "ws-pcb-table-hdr");
+        const struct { const char *t; int w; } cols[] = {
+            { "PID", 54 }, { "STATE", 94 }, { "CPU", 42 }, { "PC", 68 },
+            { "PRIO", 56 }, { "CPU ms", 62 }, { "QUANTUM", 110 },
+            { "CS / DF / RB", 92 }, { "LOCKS", 136 }, { "SAVED CONTEXT", 140 }
+        };
+        for (int ci = 0; ci < 10; ci++) {
+            GtkWidget *cl = make_label(cols[ci].t, "ws-pcb-col-hdr");
+            gtk_widget_set_size_request(cl, cols[ci].w, -1);
+            if (ci == 9) gtk_widget_set_hexpand(cl, TRUE);
+            gtk_box_append(GTK_BOX(hdr), cl);
+        }
+        gtk_box_append(GTK_BOX(ws->pcb_list_box), hdr);
+
         int p_shown = 0;
-        /* Pass 1: active non-terminated PCBs first */
         for (int pass = 0; pass < 2; pass++) {
             for (int i = snap->order_count - 1; i >= 0 && p_shown < 80; i--) {
                 const WsOrder *o = &snap->orders[i];
                 gboolean is_term = (o->pcb.state == WS_PROC_TERMINATED);
                 if ((pass == 0 && is_term) || (pass == 1 && !is_term)) continue;
 
-                char cpu_s[12], pc_s[20], q_s[20], row[320];
-                if (o->pcb.assigned_cpu > 0) {
-                    snprintf(cpu_s, sizeof(cpu_s), "R%d", o->pcb.assigned_cpu);
-                } else {
-                    snprintf(cpu_s, sizeof(cpu_s), "-");
-                }
-                snprintf(pc_s, sizeof(pc_s), "L%d:U%.0f", o->pcb.pc_line, o->pcb.pc_unit);
-                snprintf(q_s, sizeof(q_s), "%.0f/%d", o->pcb.quantum_used_ms,
-                         o->pcb.quantum_limit_ms > 0 ? o->pcb.quantum_limit_ms : snap->rr_quantum_ms);
+                GtkWidget *row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+                gtk_widget_add_css_class(row, "ws-pcb-row");
+                if (o->pcb.state == WS_PROC_RUNNING) gtk_widget_add_css_class(row, "ws-pcb-row-run");
+                else if (o->pcb.state == WS_PROC_WAITING) gtk_widget_add_css_class(row, "ws-pcb-row-wait");
+
+                char b[64];
+                snprintf(b, sizeof(b), "%d", o->pcb.pid > 0 ? o->pcb.pid : o->id);
+                GtkWidget *c_pid = make_label(b, "ws-pcb-cell-strong");
+                gtk_widget_set_size_request(c_pid, 54, -1);
+                gtk_box_append(GTK_BOX(row), c_pid);
+
+                GtkWidget *sb_wrap = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+                gtk_widget_set_size_request(sb_wrap, 94, -1);
+                GtkWidget *sbadge = gtk_label_new(waresync_proc_state_to_str(o->pcb.state));
+                gtk_widget_add_css_class(sbadge, "ws-pbadge");
+                gtk_widget_add_css_class(sbadge, proc_state_badge_css(o->pcb.state));
+                gtk_box_append(GTK_BOX(sb_wrap), sbadge);
+                gtk_box_append(GTK_BOX(row), sb_wrap);
+
+                if (o->pcb.assigned_cpu > 0) snprintf(b, sizeof(b), "R%d", o->pcb.assigned_cpu);
+                else snprintf(b, sizeof(b), "-");
+                GtkWidget *c_cpu = make_label(b, "ws-pcb-cell");
+                gtk_widget_set_size_request(c_cpu, 42, -1);
+                gtk_box_append(GTK_BOX(row), c_cpu);
+
+                snprintf(b, sizeof(b), "L%d:U%.0f", o->pcb.pc_line, o->pcb.pc_unit);
+                GtkWidget *c_pc = make_label(b, "ws-pcb-cell");
+                gtk_widget_set_size_request(c_pc, 68, -1);
+                gtk_box_append(GTK_BOX(row), c_pc);
+
+                if (o->aging_boost > 0) snprintf(b, sizeof(b), "P%d+%d", o->base_priority, o->aging_boost);
+                else snprintf(b, sizeof(b), "P%d", o->priority);
+                GtkWidget *c_pr = make_label(b, o->aging_boost > 0 ? "ws-pcb-cell-cyan" : "ws-pcb-cell");
+                gtk_widget_set_size_request(c_pr, 56, -1);
+                gtk_box_append(GTK_BOX(row), c_pr);
+
+                snprintf(b, sizeof(b), "%.0f", o->pcb.cpu_time_ms);
+                GtkWidget *c_ct = make_label(b, "ws-pcb-cell");
+                gtk_widget_set_size_request(c_ct, 62, -1);
+                gtk_box_append(GTK_BOX(row), c_ct);
+
+                int qlim = o->pcb.quantum_limit_ms > 0 ? o->pcb.quantum_limit_ms : snap->rr_quantum_ms;
+                GtkWidget *qwrap = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+                gtk_widget_set_size_request(qwrap, 110, -1);
+                gtk_widget_set_valign(qwrap, GTK_ALIGN_CENTER);
+                snprintf(b, sizeof(b), "%.0f/%dms", o->pcb.quantum_used_ms, qlim);
+                gtk_box_append(GTK_BOX(qwrap), make_label(b, "ws-pcb-q-lbl"));
+                WsQuantumBarData *qd = g_new0(WsQuantumBarData, 1);
+                qd->frac = (qlim > 0) ? CLAMP(o->pcb.quantum_used_ms / (double)qlim, 0.0, 1.0) : 0.0;
+                qd->active = (o->pcb.state == WS_PROC_RUNNING);
+                qd->is_warn = (qd->frac >= 0.80);
+                GtkWidget *qbar = gtk_drawing_area_new();
+                gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(qbar), 4);
+                gtk_widget_set_size_request(qbar, 100, 4);
+                gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(qbar), draw_quantum_bar, qd, g_free);
+                gtk_box_append(GTK_BOX(qwrap), qbar);
+                gtk_box_append(GTK_BOX(row), qwrap);
+
+                snprintf(b, sizeof(b), "%d / %d / %d",
+                         o->pcb.context_switches, o->defer_count, o->rollback_count);
+                GtkWidget *c_cs = make_label(b, "ws-pcb-cell");
+                gtk_widget_set_size_request(c_cs, 92, -1);
+                gtk_box_append(GTK_BOX(row), c_cs);
+
                 const char *locks = o->pcb.held_locks[0] ? o->pcb.held_locks
                                   : (o->pcb.waiting_lock[0] ? o->pcb.waiting_lock : "-");
-                const char *ctx = o->pcb.saved_ctx[0] ? o->pcb.saved_ctx
-                                : (o->pcb.last_save_reason[0] ? o->pcb.last_save_reason : "-");
+                GtkWidget *c_lk = make_label(locks,
+                                             o->pcb.held_locks[0] ? "ws-pcb-cell-green"
+                                             : (o->pcb.waiting_lock[0] ? "ws-pcb-cell-amber" : "ws-pcb-cell"));
+                gtk_widget_set_size_request(c_lk, 136, -1);
+                gtk_box_append(GTK_BOX(row), c_lk);
 
-                snprintf(row, sizeof(row),
-                         "%-6d %-12s %-5s %-11s P%-4d %-7.0f %-11s %-4d %-15.15s %s%s%s",
-                         o->pcb.pid > 0 ? o->pcb.pid : o->id,
-                         waresync_proc_state_to_str(o->pcb.state),
-                         cpu_s, pc_s, o->priority,
-                         o->pcb.cpu_time_ms, q_s,
-                         o->pcb.context_switches,
-                         locks,
+                char ctx_buf[180];
+                snprintf(ctx_buf, sizeof(ctx_buf), "%s%s%s",
                          o->pcb.last_save_reason[0] ? o->pcb.last_save_reason : "-",
-                         (ctx[0] && strcmp(ctx, "-") != 0) ? " " : "",
-                         (ctx[0] && strcmp(ctx, "-") != 0) ? ctx : "");
-                const gchar *cls = "ws-trace-row";
-                if (o->pcb.state == WS_PROC_RUNNING) cls = "ws-pcb-running";
-                else if (o->pcb.state == WS_PROC_WAITING) cls = "ws-trace-warn";
-                else if (o->pcb.state == WS_PROC_READY) cls = "ws-pcb-ready";
-                else if (o->pcb.state == WS_PROC_TERMINATED) cls = "ws-pcb-done";
-                gtk_box_append(GTK_BOX(ws->pcb_list_box), make_label(row, cls));
+                         o->pcb.saved_ctx[0] ? "  " : "",
+                         o->pcb.saved_ctx[0] ? o->pcb.saved_ctx : "");
+                GtkWidget *c_ctx = make_label(ctx_buf, "ws-pcb-cell-muted");
+                gtk_widget_set_hexpand(c_ctx, TRUE);
+                gtk_box_append(GTK_BOX(row), c_ctx);
+
+                gtk_box_append(GTK_BOX(ws->pcb_list_box), row);
                 p_shown++;
             }
         }
@@ -1569,8 +1951,12 @@ static void render_bottom_drawer(WsWorkspace *ws, const WsSnapshot *snap)
             const gchar *cls = "ws-trace-row";
             if (strcmp(ev->category, "DEADLOCK_DETECTED") == 0) cls = "ws-trace-danger";
             else if (strcmp(ev->category, "DEADLOCK_RECOVERY") == 0) cls = "ws-trace-ok";
-            else if (strcmp(ev->category, "STOCK_SHORTAGE") == 0) cls = "ws-trace-warn";
-            else if (strcmp(ev->category, "PCB_SAVE") == 0 ||
+            else if (strcmp(ev->category, "STOCK_SHORTAGE") == 0 ||
+                     strcmp(ev->category, "ORDER_PARKED") == 0) cls = "ws-trace-warn";
+            else if (strcmp(ev->category, "MUTEX_SIGNAL") == 0) cls = "ws-trace-signal";
+            else if (strcmp(ev->category, "SEM_WAIT") == 0 ||
+                     strcmp(ev->category, "SEM_ACQUIRE") == 0 ||
+                     strcmp(ev->category, "PCB_SAVE") == 0 ||
                      strcmp(ev->category, "PCB_RESTORE") == 0) cls = "ws-pcb-ready";
             gtk_box_append(GTK_BOX(ws->trace_list_box), make_label(line, cls));
         }
@@ -1612,6 +1998,27 @@ static gboolean refresh_snapshot(gpointer user_data)
     gtk_widget_add_css_class(ws->deadlock_badge,
                              snap.prevent_deadlock ? "ws-badge-on" : "ws-badge-off");
 
+    if (ws->path_sem_badge) {
+        char ps[32];
+        snprintf(ps, sizeof(ps), "Path %d/%d", snap.pathway_used,
+                 snap.pathway_capacity > 0 ? snap.pathway_capacity : 2);
+        gtk_label_set_text(GTK_LABEL(ws->path_sem_badge), ps);
+        gtk_widget_remove_css_class(ws->path_sem_badge, "ws-badge-off");
+        if (snap.pathway_waiters > 0 || (snap.pathway_capacity > 0 && snap.pathway_used >= snap.pathway_capacity)) {
+            gtk_widget_add_css_class(ws->path_sem_badge, "ws-badge-off");
+        }
+    }
+    if (ws->pack_sem_badge) {
+        char ks[32];
+        snprintf(ks, sizeof(ks), "Pack %d/%d", snap.packing_used,
+                 snap.packing_capacity > 0 ? snap.packing_capacity : 2);
+        gtk_label_set_text(GTK_LABEL(ws->pack_sem_badge), ks);
+        gtk_widget_remove_css_class(ws->pack_sem_badge, "ws-badge-off");
+        if (snap.packing_waiters > 0 || (snap.packing_capacity > 0 && snap.packing_used >= snap.packing_capacity)) {
+            gtk_widget_add_css_class(ws->pack_sem_badge, "ws-badge-off");
+        }
+    }
+
     if (snap.deadlock_halted) {
         gtk_button_set_label(GTK_BUTTON(ws->play_pause_btn), "Halted");
         gtk_widget_set_sensitive(ws->play_pause_btn, FALSE);
@@ -1641,9 +2048,33 @@ static gboolean refresh_snapshot(gpointer user_data)
         gtk_widget_set_visible(ws->deadlock_banner, FALSE);
     }
 
-    /* Update intake dropdowns & 4-column pipeline */
+    /* Update intake dropdowns, animated canvas & 4-column pipeline */
+    if (ws->canvas) {
+        ws_warehouse_canvas_update_snapshot(ws->canvas, &snap);
+    }
+    if (ws->fs_hud_label) {
+        int running_r = 0;
+        for (int ri = 0; ri < snap.robot_count; ri++) {
+            if (snap.robots[ri].current_order_id > 0) running_r++;
+        }
+        char hud[240];
+        snprintf(hud, sizeof(hud),
+                 "READY %d   \xC2\xB7   WAITING %d   \xC2\xB7   ACTIVE %d/%d   \xC2\xB7   DONE %d   \xC2\xB7   FAILED %d   \xC2\xB7   DEFERS %d   \xC2\xB7   SIGNALS %d   \xC2\xB7   CS %d   \xC2\xB7   PATH %d/%d   \xC2\xB7   PACK %d/%d",
+                 snap.ready_count,
+                 snap.waiting_order_count,
+                 running_r, snap.robot_count,
+                 snap.metrics.orders_completed,
+                 snap.metrics.orders_failed_stock + snap.metrics.orders_failed_deadlock,
+                 snap.metrics.total_defers,
+                 snap.metrics.total_signals,
+                 snap.metrics.total_context_switches,
+                 snap.pathway_used, snap.pathway_capacity > 0 ? snap.pathway_capacity : 2,
+                 snap.packing_used, snap.packing_capacity > 0 ? snap.packing_capacity : 2);
+        gtk_label_set_text(GTK_LABEL(ws->fs_hud_label), hud);
+    }
     refresh_intake_dropdowns(ws, &snap);
     render_ready_queue(ws, &snap);
+    render_waiting_queue(ws, &snap);
     render_scheduled_arrivals(ws, &snap);
     render_robot_bay(ws, &snap);
     render_inventory_dock(ws, &snap);
@@ -1693,8 +2124,20 @@ static GtkWidget *build_top_header(WsWorkspace *ws)
     ws->deadlock_badge = gtk_label_new("Safe: ON");
     gtk_widget_add_css_class(ws->deadlock_badge, "ws-hdr-badge");
     gtk_widget_add_css_class(ws->deadlock_badge, "ws-badge-on");
-    gtk_widget_set_tooltip_text(ws->deadlock_badge, "Deadlock Prevention (Canonical Lock Ordering)");
+    gtk_widget_set_tooltip_text(ws->deadlock_badge, "Deadlock Prevention (1 box lock max per robot + atomic upfront reserve + non-blocking defer)");
     gtk_box_append(GTK_BOX(hdr), ws->deadlock_badge);
+
+    ws->path_sem_badge = gtk_label_new("Path 0/2");
+    gtk_widget_add_css_class(ws->path_sem_badge, "ws-hdr-badge");
+    gtk_widget_add_css_class(ws->path_sem_badge, "ws-badge-sem");
+    gtk_widget_set_tooltip_text(ws->path_sem_badge, "Pathway counting semaphore slots in use");
+    gtk_box_append(GTK_BOX(hdr), ws->path_sem_badge);
+
+    ws->pack_sem_badge = gtk_label_new("Pack 0/2");
+    gtk_widget_add_css_class(ws->pack_sem_badge, "ws-hdr-badge");
+    gtk_widget_add_css_class(ws->pack_sem_badge, "ws-badge-sem");
+    gtk_widget_set_tooltip_text(ws->pack_sem_badge, "Packing station counting semaphore slots in use");
+    gtk_box_append(GTK_BOX(hdr), ws->pack_sem_badge);
 
     GtkWidget *spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_set_hexpand(spacer, TRUE);
@@ -1731,6 +2174,13 @@ static GtkWidget *build_top_header(WsWorkspace *ws)
     gtk_box_append(GTK_BOX(spd_box), ws->speed_scale);
     gtk_box_append(GTK_BOX(spd_box), ws->speed_label);
     gtk_box_append(GTK_BOX(hdr), spd_box);
+
+    /* Full Screen Live Floor toggle */
+    ws->hdr_fs_btn = gtk_button_new_with_label("\xE2\x9B\xB6 Full Screen");
+    gtk_widget_add_css_class(ws->hdr_fs_btn, "ws-btn-fullscreen");
+    gtk_widget_set_tooltip_text(ws->hdr_fs_btn, "View live warehouse simulation in full screen (F11 / Esc)");
+    g_signal_connect(ws->hdr_fs_btn, "clicked", G_CALLBACK(on_fullscreen_btn_clicked), ws);
+    gtk_box_append(GTK_BOX(hdr), ws->hdr_fs_btn);
 
     /* Modal Triggers */
     ws->config_btn = gtk_button_new_with_label("Config");
@@ -1863,6 +2313,21 @@ static GtkWidget *build_col2_queue(WsWorkspace *ws)
     gtk_widget_add_css_class(rscroll, "ws-col-scroll");
     gtk_box_append(GTK_BOX(col), rscroll);
 
+    GtkWidget *wh = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
+    gtk_box_append(GTK_BOX(wh), make_label("WAITING \xC2\xB7 SIGNAL", "ws-section-kicker-wait"));
+    GtkWidget *wsp = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_set_hexpand(wsp, TRUE);
+    gtk_box_append(GTK_BOX(wh), wsp);
+    ws->waiting_count_label = gtk_label_new("0");
+    gtk_widget_add_css_class(ws->waiting_count_label, "ws-col-count-wait");
+    gtk_box_append(GTK_BOX(wh), ws->waiting_count_label);
+    gtk_box_append(GTK_BOX(col), wh);
+
+    ws->waiting_list_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+    GtkWidget *wscroll = make_vscroll(ws->waiting_list_box);
+    gtk_widget_add_css_class(wscroll, "ws-col-scroll");
+    gtk_box_append(GTK_BOX(col), wscroll);
+
     GtkWidget *sh = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_box_append(GTK_BOX(sh), make_label("UPCOMING", "ws-section-kicker"));
     GtkWidget *ss = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
@@ -1887,19 +2352,38 @@ static GtkWidget *build_col3_robots(WsWorkspace *ws)
     gtk_widget_add_css_class(col, "ws-pipe-col");
     gtk_widget_add_css_class(col, "ws-pipe-arena");
     gtk_widget_set_hexpand(col, TRUE);
-    gtk_widget_set_size_request(col, 380, -1);
+    gtk_widget_set_size_request(col, 480, -1);
 
     GtkWidget *hdr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
-    gtk_box_append(GTK_BOX(hdr), make_label("Robots", "ws-col-title"));
+    gtk_box_append(GTK_BOX(hdr), make_label("Live Warehouse Floor & Robots", "ws-col-title"));
     GtkWidget *rs = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     gtk_widget_set_hexpand(rs, TRUE);
     gtk_box_append(GTK_BOX(hdr), rs);
+
+    ws->col3_fs_btn = gtk_button_new_with_label("\xE2\x9B\xB6 Full Screen");
+    gtk_widget_add_css_class(ws->col3_fs_btn, "ws-btn-fullscreen");
+    gtk_widget_set_tooltip_text(ws->col3_fs_btn, "Expand live simulation full screen (or double-click canvas / press F11)");
+    g_signal_connect(ws->col3_fs_btn, "clicked", G_CALLBACK(on_fullscreen_btn_clicked), ws);
+    gtk_box_append(GTK_BOX(hdr), ws->col3_fs_btn);
+
     ws->robot_count_label = gtk_label_new("0");
     gtk_widget_add_css_class(ws->robot_count_label, "ws-col-count");
     gtk_box_append(GTK_BOX(hdr), ws->robot_count_label);
     gtk_box_append(GTK_BOX(col), hdr);
 
-    ws->robot_bay_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+    /* Interactive Animated Warehouse Canvas (robots picking by hand, shelves, semaphores, arcs) */
+    ws->canvas = ws_warehouse_canvas_new();
+    GtkWidget *canvas_widget = ws_warehouse_canvas_get_widget(ws->canvas);
+    GtkGesture *dbl = gtk_gesture_click_new();
+    gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(dbl), 1);
+    g_signal_connect(dbl, "released", G_CALLBACK(on_canvas_double_click), ws);
+    gtk_widget_add_controller(canvas_widget, GTK_EVENT_CONTROLLER(dbl));
+
+    ws->inline_canvas_slot = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_box_append(GTK_BOX(ws->inline_canvas_slot), canvas_widget);
+    gtk_box_append(GTK_BOX(col), ws->inline_canvas_slot);
+
+    ws->robot_bay_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     GtkWidget *scroll = make_vscroll(ws->robot_bay_box);
     gtk_widget_add_css_class(scroll, "ws-col-scroll");
     gtk_box_append(GTK_BOX(col), scroll);
@@ -1950,16 +2434,50 @@ static GtkWidget *build_bottom_drawer(WsWorkspace *ws)
     gtk_box_append(GTK_BOX(wrap), ws->drawer_toggle_btn);
 
     ws->drawer_body = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
-    gtk_widget_set_size_request(ws->drawer_body, -1, 210);
+    gtk_widget_set_size_request(ws->drawer_body, -1, 250);
     gtk_widget_set_visible(ws->drawer_body, FALSE); /* Collapsed by default */
 
     ws->drawer_notebook = gtk_notebook_new();
     gtk_widget_add_css_class(ws->drawer_notebook, "ws-drawer-tabs");
 
-    ws->pcb_list_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 2);
+    /* PCB Tab: 5-state textbook process lifecycle flow bar + styled PCB table */
+    GtkWidget *pcb_page = gtk_box_new(GTK_ORIENTATION_VERTICAL, 6);
+    gtk_widget_add_css_class(pcb_page, "ws-pcb-page");
+
+    GtkWidget *lifecycle = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    gtk_widget_add_css_class(lifecycle, "ws-lifecycle-bar");
+    ws->pcb_state_new_lbl = gtk_label_new("NEW  0");
+    gtk_widget_add_css_class(ws->pcb_state_new_lbl, "ws-pbadge");
+    gtk_widget_add_css_class(ws->pcb_state_new_lbl, "ws-pbadge-new");
+    ws->pcb_state_ready_lbl = gtk_label_new("READY  0");
+    gtk_widget_add_css_class(ws->pcb_state_ready_lbl, "ws-pbadge");
+    gtk_widget_add_css_class(ws->pcb_state_ready_lbl, "ws-pbadge-ready");
+    ws->pcb_state_run_lbl = gtk_label_new("RUNNING  0");
+    gtk_widget_add_css_class(ws->pcb_state_run_lbl, "ws-pbadge");
+    gtk_widget_add_css_class(ws->pcb_state_run_lbl, "ws-pbadge-run");
+    ws->pcb_state_wait_lbl = gtk_label_new("WAITING  0");
+    gtk_widget_add_css_class(ws->pcb_state_wait_lbl, "ws-pbadge");
+    gtk_widget_add_css_class(ws->pcb_state_wait_lbl, "ws-pbadge-wait");
+    ws->pcb_state_term_lbl = gtk_label_new("TERMINATED  0");
+    gtk_widget_add_css_class(ws->pcb_state_term_lbl, "ws-pbadge");
+    gtk_widget_add_css_class(ws->pcb_state_term_lbl, "ws-pbadge-term");
+
+    gtk_box_append(GTK_BOX(lifecycle), ws->pcb_state_new_lbl);
+    gtk_box_append(GTK_BOX(lifecycle), make_label("\xE2\x86\x92", "ws-lifecycle-arrow"));
+    gtk_box_append(GTK_BOX(lifecycle), ws->pcb_state_ready_lbl);
+    gtk_box_append(GTK_BOX(lifecycle), make_label("\xE2\x87\x84", "ws-lifecycle-arrow"));
+    gtk_box_append(GTK_BOX(lifecycle), ws->pcb_state_run_lbl);
+    gtk_box_append(GTK_BOX(lifecycle), make_label("\xE2\x87\x84", "ws-lifecycle-arrow"));
+    gtk_box_append(GTK_BOX(lifecycle), ws->pcb_state_wait_lbl);
+    gtk_box_append(GTK_BOX(lifecycle), make_label("\xE2\x86\x92", "ws-lifecycle-arrow"));
+    gtk_box_append(GTK_BOX(lifecycle), ws->pcb_state_term_lbl);
+    gtk_box_append(GTK_BOX(pcb_page), lifecycle);
+
+    ws->pcb_list_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
+    gtk_box_append(GTK_BOX(pcb_page), make_vscroll(ws->pcb_list_box));
     gtk_notebook_append_page(GTK_NOTEBOOK(ws->drawer_notebook),
-                             make_vscroll(ws->pcb_list_box),
-                             gtk_label_new("PCB Table"));
+                             pcb_page,
+                             gtk_label_new("PCB Table & Lifecycle"));
 
     ws->completed_list_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 3);
     gtk_notebook_append_page(GTK_NOTEBOOK(ws->drawer_notebook),
@@ -2000,9 +2518,34 @@ WsWorkspace *ws_workspace_new(void)
     gtk_box_append(GTK_BOX(canvas), build_col2_queue(ws));
     gtk_box_append(GTK_BOX(canvas), build_col3_robots(ws));
     gtk_box_append(GTK_BOX(canvas), build_col4_inventory(ws));
+    ws->pipeline_canvas = canvas;
     gtk_box_append(GTK_BOX(ws->root), canvas);
 
-    gtk_box_append(GTK_BOX(ws->root), build_bottom_drawer(ws));
+    /* Dedicated Full-Screen Host (hidden until user clicks Full Screen / F11 / double-click) */
+    ws->fullscreen_host = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
+    gtk_widget_add_css_class(ws->fullscreen_host, "ws-fs-host");
+    gtk_widget_set_vexpand(ws->fullscreen_host, TRUE);
+    gtk_widget_set_hexpand(ws->fullscreen_host, TRUE);
+    gtk_widget_set_visible(ws->fullscreen_host, FALSE);
+
+    ws->fs_canvas_slot = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_widget_set_vexpand(ws->fs_canvas_slot, TRUE);
+    gtk_widget_set_hexpand(ws->fs_canvas_slot, TRUE);
+    gtk_box_append(GTK_BOX(ws->fullscreen_host), ws->fs_canvas_slot);
+
+    GtkWidget *fs_hud = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+    gtk_widget_add_css_class(fs_hud, "ws-fs-hud");
+    ws->fs_hud_label = make_label("READY 0  \xC2\xB7  WAITING 0  \xC2\xB7  ACTIVE 0/0", "ws-fs-hud-text");
+    gtk_widget_set_hexpand(ws->fs_hud_label, TRUE);
+    GtkWidget *fs_hint = make_label("Double-click floor or press Esc / F11 to exit full screen", "ws-fs-hud-hint");
+    gtk_label_set_xalign(GTK_LABEL(fs_hint), 1.0);
+    gtk_box_append(GTK_BOX(fs_hud), ws->fs_hud_label);
+    gtk_box_append(GTK_BOX(fs_hud), fs_hint);
+    gtk_box_append(GTK_BOX(ws->fullscreen_host), fs_hud);
+    gtk_box_append(GTK_BOX(ws->root), ws->fullscreen_host);
+
+    ws->bottom_drawer_widget = build_bottom_drawer(ws);
+    gtk_box_append(GTK_BOX(ws->root), ws->bottom_drawer_widget);
     return ws;
 }
 
@@ -2013,7 +2556,14 @@ GtkWidget *ws_workspace_get_widget(WsWorkspace *workspace)
 
 void ws_workspace_set_parent(WsWorkspace *workspace, GtkWindow *parent)
 {
-    if (workspace) workspace->parent = parent;
+    if (!workspace) return;
+    workspace->parent = parent;
+    if (parent && !g_object_get_data(G_OBJECT(parent), "ws-fs-key-attached")) {
+        GtkEventController *key = gtk_event_controller_key_new();
+        g_signal_connect(key, "key-pressed", G_CALLBACK(on_fs_key_pressed), workspace);
+        gtk_widget_add_controller(GTK_WIDGET(parent), key);
+        g_object_set_data(G_OBJECT(parent), "ws-fs-key-attached", GINT_TO_POINTER(1));
+    }
 }
 
 void ws_workspace_set_callbacks(WsWorkspace *workspace,
@@ -2044,6 +2594,9 @@ WsStatus ws_workspace_set_warehouse(WsWorkspace *workspace, WsWarehouse *warehou
         }
     }
     refresh_snapshot(workspace);
+    if (workspace->canvas) {
+        ws_warehouse_canvas_set_active(workspace->canvas, TRUE);
+    }
     return WS_OK;
 }
 
@@ -2051,11 +2604,20 @@ void ws_workspace_start_polling(WsWorkspace *workspace)
 {
     if (!workspace || workspace->poll_id != 0) return;
     workspace->poll_id = g_timeout_add(140, refresh_snapshot, workspace);
+    if (workspace->canvas && workspace->warehouse) {
+        ws_warehouse_canvas_set_active(workspace->canvas, TRUE);
+    }
 }
 
 void ws_workspace_clear_warehouse(WsWorkspace *workspace)
 {
     if (!workspace) return;
+    if (workspace->is_canvas_fullscreen) {
+        set_canvas_fullscreen(workspace, FALSE);
+    }
+    if (workspace->canvas) {
+        ws_warehouse_canvas_set_active(workspace->canvas, FALSE);
+    }
     if (workspace->poll_id != 0) {
         g_source_remove(workspace->poll_id);
         workspace->poll_id = 0;
@@ -2076,6 +2638,7 @@ void ws_workspace_clear_warehouse(WsWorkspace *workspace)
     workspace->last_trace_seq = 0;
     workspace->trace_dirty = TRUE;
     if (workspace->pcb_list_box) clear_container(workspace->pcb_list_box);
+    if (workspace->waiting_list_box) clear_container(workspace->waiting_list_box);
     if (workspace->trace_list_box) clear_container(workspace->trace_list_box);
     if (workspace->completed_list_box) clear_container(workspace->completed_list_box);
     if (workspace->failed_list_box) clear_container(workspace->failed_list_box);
@@ -2085,6 +2648,10 @@ void ws_workspace_free(WsWorkspace *workspace)
 {
     if (!workspace) return;
     ws_workspace_clear_warehouse(workspace);
+    if (workspace->canvas) {
+        ws_warehouse_canvas_free(workspace->canvas);
+        workspace->canvas = NULL;
+    }
     g_list_free_full(workspace->intake_rows, g_free);
     g_free(workspace);
 }

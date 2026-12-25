@@ -22,6 +22,7 @@ extern "C" {
 #define WS_MAX_PATH_LEN         256
 #define WS_MAX_QUEUE_CAP        256
 #define WS_DEFAULT_QUEUE_CAP    128
+#define WS_MAX_WAITING_ORDERS   128
 #define WS_MAX_ORDER_HISTORY    512
 #define WS_MAX_SCHEDULED_ORDERS 256
 #define WS_MAX_ORDER_LINES      16
@@ -33,6 +34,8 @@ extern "C" {
 #define WS_MAX_CYCLE_TEXT       256
 /* 500 ms * min robot base_pick_rate (2.0 unit/s) = 1.0 full unit per RR slice */
 #define WS_DEFAULT_QUANTUM_MS   500
+#define WS_MAX_BURST_MS         60000
+#define WS_WAIT_TURN_LEASE_SEC  3.0
 #define WS_STEP_WORK_MS         100
 #define WS_DEFAULT_THRESHOLD    10.0
 #define WS_MIN_SIM_SPEED        0.25
@@ -100,8 +103,10 @@ typedef struct {
     double quantity_kg;                     /* Legacy alias synced with available_qty */
     double low_stock_threshold;             /* Low-stock indicator threshold */
     int lock_holder_robot_id;               /* -1 if free, else robot ID holding mutex */
+    int turn_order_id;                      /* -1 if free, else woken order ID with turn token */
     int waiting_robot_ids[WS_MAX_ROBOTS_TRACKED];
     int waiting_count;
+    int queued_waiter_count;                /* Parked WS_PROC_WAITING orders awaiting this item */
     bool in_deadlock_cycle;
 } WsItem;
 
@@ -111,6 +116,11 @@ typedef struct {
     int item_id;
     pthread_mutex_t mutex;
     int holder_robot_id;
+    int holder_order_id;
+    int turn_order_id;                      /* Logical baton-pass token (prevents hijacking) */
+    double turn_expires_sim_sec;            /* Lease expiry so a stalled waiter never blocks */
+    int waiter_order_ids[WS_MAX_WAITING_ORDERS]; /* FIFO wait queue for this item */
+    int waiter_count;
 } WsItemLock;
 
 /* Single line item inside a multi-item order */
@@ -183,15 +193,25 @@ typedef struct {
     uint64_t start_ms;                      /* First execution timestamp */
     uint64_t finish_ms;                     /* Completion timestamp */
     double created_at_sec;                  /* Auto-stamped simTime on submission */
+    double arrival_sim_sec;                 /* Sim-time ready-queue arrival (pause-safe aging) */
     double scheduled_arrival_sec;           /* Future arrival simTime (<= simTime => ready) */
     double finish_sim_sec;                  /* Completion/failure simTime */
     double retry_after_sec;                 /* Retry backoff after deadlock rollback */
+    double wait_started_sim_sec;            /* Sim-time when parked in WAITING queue */
 
     int assigned_robot_id;                  /* -1 if unassigned */
+    int waiting_item_id;                    /* -1 if not parked in WAITING queue */
+    char waiting_item_name[WS_MAX_NAME_LEN];
+    int wait_queue_pos;                     /* 1-based FIFO position in item wait queue */
+    int defer_count;                        /* Times deferred on EBUSY (no idle waiting!) */
+    int aging_boost;                        /* Current sim-time priority aging boost */
     int rollback_count;                     /* Number of deadlock rollbacks */
     char fail_reason[WS_MAX_NAME_LEN];      /* e.g. "INSUFFICIENT_STOCK" */
     WsOrderState state;
     bool started;
+    bool has_waiter_turn;                   /* True when woken by lock signal with turn token */
+    bool escalated;                         /* Multi-item anti-starvation escalation active */
+    bool preempt_reserved;                  /* True when RR preemption retained reserved_qty */
     WsPCB pcb;                              /* Process Control Block for preemptive scheduling */
 } WsOrder;
 
@@ -225,6 +245,8 @@ typedef struct {
     int tasks_completed;
     int context_switches;
     int rollback_count;
+    int defer_count;                        /* Non-blocking defers (switched instead of waiting) */
+    int signals_sent;                       /* Lock-unlock wakeup signals dispatched */
 
     /* Live lock visibility for Robot Fulfillment Bay & WFG */
     int held_item_ids[WS_MAX_ORDER_LINES];
@@ -232,8 +254,19 @@ typedef struct {
     int held_count;
     int waiting_item_id;                    /* -1 if not blocked on any item */
     char waiting_item_name[WS_MAX_NAME_LEN];
+    int target_item_id;                     /* Active shelf target for canvas animation (-1 if none) */
+    char target_item_name[WS_MAX_NAME_LEN];
+    bool in_pathway;                        /* Holding a pathway counting semaphore slot */
+    bool in_packing;                        /* Holding a packing counting semaphore slot */
     bool in_deadlock_cycle;
     atomic_bool abort_for_recovery;
+
+    /* Visual animation event hooks (monotonically incremented counters) */
+    uint64_t last_pick_seq;
+    uint64_t last_event_seq;
+    char last_event_kind[16];               /* "DEFER", "PREEMPT", "SIGNAL", "COMPLETE", "SHORTAGE" */
+    int last_event_order_id;
+    int last_event_item_id;
 
     pthread_t thread;
     bool active;
@@ -249,8 +282,12 @@ typedef struct {
     sem_t packing_slots;
     int pathway_capacity;
     int packing_capacity;
-    /* true  = Deadlock Prevention (Strict Canonical Lock Ordering, breaks Circular Wait).
-     *         NOTE: This is Deadlock PREVENTION, distinct from Banker's Algorithm (avoidance).
+    atomic_int pathway_used;
+    atomic_int packing_used;
+    atomic_int pathway_waiters;
+    atomic_int packing_waiters;
+    /* true  = Deadlock Prevention (Strict Canonical Lock Ordering, breaks Circular Wait)
+     *         + Non-Blocking Defer to WAITING queue (breaks Hold & Wait, zero idle robots).
      * false = Unprotected Mode (raw order-line lock ordering; WFG DFS detects cycles). */
     atomic_bool prevent_deadlock;
     atomic_bool deadlock_detected;
@@ -269,6 +306,9 @@ typedef struct {
     int orders_failed_stock;
     int orders_failed_deadlock;
     int total_context_switches;
+    int total_defers;
+    int total_signals;
+    int total_sem_waits;
     int rollback_count;
     int deadlock_count;
     double avg_waiting_ms;
@@ -327,6 +367,12 @@ typedef struct {
 
     /* Producer-consumer ready queue */
     WsOrderQueue queue;
+
+    /* Parked WAITING orders awaiting a mutex signal (protected by robot_mutex
+     * together with item_locks[].waiter_order_ids to prevent lost wakeups). */
+    WsOrder *waiting_orders;
+    int waiting_count;
+    int waiting_capacity;
 
     /* Scheduled/future arrivals waiting for sim_time_sec >= scheduled_arrival_sec */
     WsOrder *scheduled_orders;
@@ -395,8 +441,15 @@ typedef struct {
     double sim_time_sec;
     double sim_speed;
     int pending_queue_count;
+    int waiting_order_count;
     int scheduled_count;
     int held_lock_count;
+    int pathway_used;
+    int pathway_capacity;
+    int pathway_waiters;
+    int packing_used;
+    int packing_capacity;
+    int packing_waiters;
 
     int item_count;
     WsItem *items;
@@ -404,6 +457,7 @@ typedef struct {
     WsRobot *robots;
     int ready_count;
     WsOrder *ready_orders;                  /* Ordered in TRUE dispatch order */
+    WsOrder *waiting_orders;                /* Parked orders waiting on item mutex signals */
     int scheduled_order_count;
     WsOrder *scheduled_orders;              /* Sorted by scheduled_arrival_sec */
     int order_count;

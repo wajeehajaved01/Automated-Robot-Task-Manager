@@ -347,6 +347,7 @@ WsWarehouse *waresync_create(const char *name,
         wh->robots[i].base_pick_rate = default_robot_pick_rate(i);
         wh->robots[i].current_order_id = -1;
         wh->robots[i].waiting_item_id = -1;
+        wh->robots[i].target_item_id = -1;
         atomic_init(&wh->robots[i].abort_for_recovery, false);
         wh->robots[i].system_ptr = wh;
     }
@@ -355,16 +356,19 @@ WsWarehouse *waresync_create(const char *name,
     wh->inventory = (WsItem *)calloc((size_t)wh->item_capacity, sizeof(WsItem));
     wh->order_capacity = 128;
     wh->orders = (WsOrder *)calloc((size_t)wh->order_capacity, sizeof(WsOrder));
+    wh->waiting_capacity = WS_MAX_WAITING_ORDERS;
+    wh->waiting_orders = (WsOrder *)calloc((size_t)wh->waiting_capacity, sizeof(WsOrder));
     wh->scheduled_capacity = WS_MAX_SCHEDULED_ORDERS;
     wh->scheduled_orders = (WsOrder *)calloc((size_t)wh->scheduled_capacity, sizeof(WsOrder));
     wh->trace_cap = WS_MAX_TRACE_LOG;
     wh->trace_log = (WsTraceEvent *)calloc((size_t)wh->trace_cap, sizeof(WsTraceEvent));
-    if (!wh->inventory || !wh->orders || !wh->scheduled_orders ||
+    if (!wh->inventory || !wh->orders || !wh->waiting_orders || !wh->scheduled_orders ||
         !wh->trace_log || !item_hash_init_locked(wh, 32)) {
         free(wh->trace_log);
         free(wh->item_index);
         free(wh->inventory);
         free(wh->orders);
+        free(wh->waiting_orders);
         free(wh->scheduled_orders);
         free(wh->robots);
         free(wh);
@@ -375,6 +379,10 @@ WsWarehouse *waresync_create(const char *name,
         wh->item_locks[i].active = false;
         wh->item_locks[i].item_id = i;
         wh->item_locks[i].holder_robot_id = -1;
+        wh->item_locks[i].holder_order_id = -1;
+        wh->item_locks[i].turn_order_id = -1;
+        wh->item_locks[i].turn_expires_sim_sec = 0.0;
+        wh->item_locks[i].waiter_count = 0;
         pthread_mutex_init(&wh->item_locks[i].mutex, NULL);
     }
 
@@ -402,6 +410,7 @@ WsWarehouse *waresync_create(const char *name,
         free(wh->item_index);
         free(wh->inventory);
         free(wh->orders);
+        free(wh->waiting_orders);
         free(wh->scheduled_orders);
         free(wh->robots);
         free(wh);
@@ -417,6 +426,7 @@ WsWarehouse *waresync_create(const char *name,
         free(wh->item_index);
         free(wh->inventory);
         free(wh->orders);
+        free(wh->waiting_orders);
         free(wh->scheduled_orders);
         free(wh->robots);
         free(wh);
@@ -465,6 +475,7 @@ void waresync_destroy(WsWarehouse *wh) {
     free(wh->item_index);
     free(wh->inventory);
     free(wh->orders);
+    free(wh->waiting_orders);
     free(wh->scheduled_orders);
     free(wh->robots);
     free(wh);
@@ -513,7 +524,9 @@ static void sync_initial_snapshot_locked(WsWarehouse *wh) {
         wh->initial_inventory[i].available_qty = wh->initial_inventory[i].total_qty;
         wh->initial_inventory[i].quantity_kg = wh->initial_inventory[i].total_qty;
         wh->initial_inventory[i].lock_holder_robot_id = -1;
+        wh->initial_inventory[i].turn_order_id = -1;
         wh->initial_inventory[i].waiting_count = 0;
+        wh->initial_inventory[i].queued_waiter_count = 0;
         wh->initial_inventory[i].in_deadlock_cycle = false;
     }
 }
@@ -582,6 +595,8 @@ WsStatus waresync_admin_add_item(WsWarehouse *wh,
     slot->quantity_kg = quantity;
     slot->low_stock_threshold = low_stock_threshold;
     slot->lock_holder_robot_id = -1;
+    slot->turn_order_id = -1;
+    slot->queued_waiter_count = 0;
 
     item_hash_ensure_capacity_locked(wh);
     item_hash_insert_raw_locked(wh, clean_name, new_idx);
@@ -589,6 +604,10 @@ WsStatus waresync_admin_add_item(WsWarehouse *wh,
     wh->item_locks[id].active = true;
     wh->item_locks[id].item_id = id;
     wh->item_locks[id].holder_robot_id = -1;
+    wh->item_locks[id].holder_order_id = -1;
+    wh->item_locks[id].turn_order_id = -1;
+    wh->item_locks[id].turn_expires_sim_sec = 0.0;
+    wh->item_locks[id].waiter_count = 0;
 
     sync_initial_snapshot_locked(wh);
     pthread_mutex_unlock(&wh->inventory_mutex);
@@ -694,6 +713,9 @@ WsStatus waresync_remove_item(WsWarehouse *wh, const char *item_name) {
     int id = wh->inventory[idx].id;
     wh->item_locks[id].active = false;
     wh->item_locks[id].holder_robot_id = -1;
+    wh->item_locks[id].holder_order_id = -1;
+    wh->item_locks[id].turn_order_id = -1;
+    wh->item_locks[id].waiter_count = 0;
     for (int i = idx; i < wh->item_count - 1; i++) {
         wh->inventory[i] = wh->inventory[i + 1];
     }

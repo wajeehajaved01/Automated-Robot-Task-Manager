@@ -267,17 +267,290 @@ static void set_item_holder_ui(WsWarehouse *wh, int item_id, int holder_robot_id
     pthread_mutex_unlock(&wh->inventory_mutex);
 }
 
-/* Release all item locks & rollback uncommitted reservations held by this order */
-static void release_order_locks(WsWarehouse *wh,
-                                WsRobot *robot,
-                                WsOrder *order,
-                                bool rollback_reservations,
-                                bool log_releases) {
-    for (int i = order->line_count - 1; i >= 0; i--) {
-        WsOrderLine *line = &order->lines[i];
-        if (line->reserved && rollback_reservations && line->item_id >= 0) {
-            double uncomm = line->reserved_qty;
-            if (uncomm > 0.0) {
+typedef enum {
+    WS_REL_COMMIT = 0,      /* Normal completion: clear tiny leftover reservation epsilon */
+    WS_REL_ROLLBACK = 1,    /* Failure / abort / defer: restore uncommitted reserved_qty */
+    WS_REL_KEEP_RESERVE = 2 /* RR preemption / partial defer: keep reserved_qty intact! */
+} WsLockReleaseMode;
+
+static double current_sim_time(WsWarehouse *wh);
+static unsigned int ws_rand_u32(unsigned int *state);
+static void wait_brief_on_lock_cv(WsWarehouse *wh, long ms);
+static void wait_while_paused_or_halted(WsWarehouse *wh, WsRobot *robot);
+static void sync_item_wait_meta_ui(WsWarehouse *wh, int item_id, int turn_order_id, int queued_waiters);
+static bool pop_next_waiter_locked(WsWarehouse *wh,
+                                   int item_id,
+                                   double sim_t,
+                                   WsOrder *out_order,
+                                   int *out_turn_id,
+                                   int *out_qlen);
+
+/* Called without robot_mutex to push a woken waiter back to READY cleanly. */
+static void enqueue_woken_order(WsWarehouse *wh,
+                                WsOrder *woken,
+                                int item_id,
+                                const char *item_name,
+                                int sender_robot_id,
+                                const char *reason) {
+    woken->state = WS_ORDER_PENDING;
+    woken->has_waiter_turn = true;
+    woken->waiting_item_id = -1;
+    woken->waiting_item_name[0] = '\0';
+    woken->wait_queue_pos = 0;
+    woken->pcb.state = WS_PROC_READY;
+    woken->pcb.assigned_cpu = -1;
+    pcb_sync_locks(&woken->pcb, woken, NULL);
+    pcb_format_saved_ctx(woken, reason ? reason : "LOCK_SIGNAL");
+    update_order_state(wh, woken);
+
+    pthread_mutex_lock(&wh->metrics_mutex);
+    wh->metrics.total_signals++;
+    pthread_mutex_unlock(&wh->metrics_mutex);
+
+    if (sender_robot_id > 0) {
+        ws_trace_log(wh, "MUTEX_SIGNAL",
+                     "R%d signaled '%s' unlock -> woke O#%d (WAITING -> READY, turn granted)",
+                     sender_robot_id, item_name ? item_name : "item", woken->id);
+    } else {
+        ws_trace_log(wh, "MUTEX_SIGNAL",
+                     "Turn released on '%s' -> woke O#%d (WAITING -> READY, turn granted)",
+                     item_name ? item_name : "item", woken->id);
+    }
+    if (!atomic_load(&wh->stop_requested)) {
+        ws_queue_push(&wh->queue, woken, &wh->stop_requested);
+    }
+    (void)item_id;
+}
+
+/* Release any unconsumed waiter-turn tokens held by order->id (e.g. if it failed
+ * fast on another line's shortage) and wake the next FIFO waiter on those items. */
+static void release_order_turn_tokens(WsWarehouse *wh, const WsOrder *order) {
+    if (!wh || !order || !order->has_waiter_turn) return;
+    double sim_t = current_sim_time(wh);
+
+    for (int i = 0; i < order->line_count; i++) {
+        int iid = order->lines[i].item_id;
+        if (iid < 0 || iid >= WS_MAX_ITEMS) continue;
+
+        WsOrder woken;
+        bool did_wake = false;
+        int new_turn = -1;
+        int new_qlen = 0;
+
+        pthread_mutex_lock(&wh->robot_mutex);
+        WsItemLock *il = &wh->item_locks[iid];
+        if (il->turn_order_id == order->id) {
+            il->turn_order_id = -1;
+            il->turn_expires_sim_sec = 0.0;
+            if (il->holder_robot_id <= 0) {
+                did_wake = pop_next_waiter_locked(wh, iid, sim_t, &woken, &new_turn, &new_qlen);
+            } else {
+                new_qlen = il->waiter_count;
+            }
+            pthread_mutex_unlock(&wh->robot_mutex);
+            sync_item_wait_meta_ui(wh, iid, new_turn, new_qlen);
+            if (did_wake) {
+                enqueue_woken_order(wh, &woken, iid, order->lines[i].item_name, 0, "TURN_RELEASE");
+            }
+        } else {
+            pthread_mutex_unlock(&wh->robot_mutex);
+        }
+    }
+}
+
+static void record_robot_event_locked(WsRobot *robot, const char *kind, int order_id, int item_id) {
+    if (!robot) return;
+    robot->last_event_seq++;
+    snprintf(robot->last_event_kind, sizeof(robot->last_event_kind), "%s", kind ? kind : "");
+    robot->last_event_order_id = order_id;
+    robot->last_event_item_id = item_id;
+}
+
+static void sync_item_wait_meta_ui(WsWarehouse *wh, int item_id, int turn_order_id, int queued_waiters) {
+    if (item_id < 0 || item_id >= WS_MAX_ITEMS) return;
+    pthread_mutex_lock(&wh->inventory_mutex);
+    int idx = ws_find_item_idx_by_id_locked(wh, item_id);
+    if (idx >= 0) {
+        wh->inventory[idx].turn_order_id = turn_order_id;
+        wh->inventory[idx].queued_waiter_count = queued_waiters;
+    }
+    pthread_mutex_unlock(&wh->inventory_mutex);
+}
+
+static void build_lock_avail_table_locked(WsWarehouse *wh,
+                                          double sim_t,
+                                          bool expire_stale,
+                                          WsLockAvailTable *tbl) {
+    tbl->enabled = atomic_load(&wh->resources.prevent_deadlock);
+    for (int i = 0; i < WS_MAX_ITEMS; i++) {
+        WsItemLock *il = &wh->item_locks[i];
+        if (expire_stale && il->turn_order_id > 0 && il->turn_expires_sim_sec <= sim_t + 1e-6) {
+            il->turn_order_id = -1;
+            il->turn_expires_sim_sec = 0.0;
+        }
+        tbl->holder_robot_id[i] = il->holder_robot_id;
+        tbl->turn_order_id[i] = il->turn_order_id;
+        tbl->turn_expires_sim_sec[i] = il->turn_expires_sim_sec;
+    }
+}
+
+/* Reclaim any expired turn tokens when a robot polls for work, waking parked waiters. */
+static void reclaim_expired_turns(WsWarehouse *wh, double sim_t) {
+    for (int iid = 0; iid < WS_MAX_ITEMS; iid++) {
+        WsOrder woken;
+        bool did_wake = false;
+        int new_turn = -1;
+        int new_qlen = 0;
+        char iname[WS_MAX_NAME_LEN];
+        iname[0] = '\0';
+
+        pthread_mutex_lock(&wh->robot_mutex);
+        WsItemLock *il = &wh->item_locks[iid];
+        if (il->turn_order_id > 0 && il->turn_expires_sim_sec <= sim_t + 1e-6) {
+            il->turn_order_id = -1;
+            il->turn_expires_sim_sec = 0.0;
+            if (il->holder_robot_id <= 0 && il->waiter_count > 0) {
+                did_wake = pop_next_waiter_locked(wh, iid, sim_t, &woken, &new_turn, &new_qlen);
+                if (did_wake) {
+                    snprintf(iname, sizeof(iname), "%s", woken.waiting_item_name);
+                }
+            }
+            pthread_mutex_unlock(&wh->robot_mutex);
+            sync_item_wait_meta_ui(wh, iid, new_turn, new_qlen);
+            if (did_wake) {
+                enqueue_woken_order(wh, &woken, iid, iname, 0, "TURN_LEASE");
+            }
+        } else {
+            pthread_mutex_unlock(&wh->robot_mutex);
+        }
+    }
+}
+
+/* Caller holds wh->robot_mutex. Pops the oldest parked order waiting on item_id
+ * and grants it a logical baton-pass turn token so newcomers cannot barge ahead. */
+static bool pop_next_waiter_locked(WsWarehouse *wh,
+                                   int item_id,
+                                   double sim_t,
+                                   WsOrder *out_order,
+                                   int *out_turn_id,
+                                   int *out_qlen) {
+    *out_turn_id = -1;
+    *out_qlen = 0;
+    if (item_id < 0 || item_id >= WS_MAX_ITEMS) return false;
+    WsItemLock *il = &wh->item_locks[item_id];
+
+    while (il->waiter_count > 0) {
+        int oid = il->waiter_order_ids[0];
+        for (int j = 0; j < il->waiter_count - 1; j++) {
+            il->waiter_order_ids[j] = il->waiter_order_ids[j + 1];
+        }
+        il->waiter_count--;
+
+        for (int w = 0; w < wh->waiting_count; w++) {
+            if (wh->waiting_orders[w].id == oid) {
+                *out_order = wh->waiting_orders[w];
+                for (int j = w; j < wh->waiting_count - 1; j++) {
+                    wh->waiting_orders[j] = wh->waiting_orders[j + 1];
+                }
+                wh->waiting_count--;
+
+                il->turn_order_id = oid;
+                il->turn_expires_sim_sec = sim_t + WS_WAIT_TURN_LEASE_SEC;
+                *out_turn_id = oid;
+                *out_qlen = il->waiter_count;
+                return true;
+            }
+        }
+    }
+    *out_qlen = il->waiter_count;
+    return false;
+}
+
+static bool acquire_sem_interruptible(WsWarehouse *wh,
+                                      WsRobot *robot,
+                                      sem_t *sem,
+                                      atomic_int *used_ctr,
+                                      atomic_int *wait_ctr,
+                                      bool *robot_flag,
+                                      const char *label) {
+    if (*robot_flag) return true;
+    bool logged_wait = false;
+    for (;;) {
+        if (atomic_load(&wh->stop_requested) || atomic_load(&robot->abort_for_recovery)) {
+            if (logged_wait) atomic_fetch_sub(wait_ctr, 1);
+            return false;
+        }
+        pthread_mutex_lock(&wh->sim_mutex);
+        bool halted = wh->paused || wh->deadlock_halted;
+        pthread_mutex_unlock(&wh->sim_mutex);
+        if (halted) {
+            if (logged_wait) {
+                atomic_fetch_sub(wait_ctr, 1);
+                logged_wait = false;
+            }
+            wait_while_paused_or_halted(wh, robot);
+            continue;
+        }
+        if (sem_trywait(sem) == 0) {
+            if (logged_wait) atomic_fetch_sub(wait_ctr, 1);
+            int cur = atomic_fetch_add(used_ctr, 1) + 1;
+            pthread_mutex_lock(&wh->robot_mutex);
+            *robot_flag = true;
+            pthread_mutex_unlock(&wh->robot_mutex);
+            if (logged_wait) {
+                ws_trace_log(wh, "SEM_ACQUIRE", "R%d acquired %s slot (%d in use)",
+                             robot->id, label, cur);
+            }
+            return true;
+        }
+        if (!logged_wait) {
+            logged_wait = true;
+            atomic_fetch_add(wait_ctr, 1);
+            pthread_mutex_lock(&wh->metrics_mutex);
+            wh->metrics.total_sem_waits++;
+            pthread_mutex_unlock(&wh->metrics_mutex);
+            ws_trace_log(wh, "SEM_WAIT", "R%d waiting for %s counting semaphore slot",
+                         robot->id, label);
+        }
+        wait_brief_on_lock_cv(wh, 20);
+    }
+}
+
+static void release_sem_slot(WsWarehouse *wh,
+                             WsRobot *robot,
+                             sem_t *sem,
+                             atomic_int *used_ctr,
+                             bool *robot_flag) {
+    (void)robot;
+    bool held = false;
+    pthread_mutex_lock(&wh->robot_mutex);
+    if (*robot_flag) {
+        *robot_flag = false;
+        held = true;
+    }
+    pthread_mutex_unlock(&wh->robot_mutex);
+    if (held) {
+        atomic_fetch_sub(used_ctr, 1);
+        sem_post(sem);
+        pthread_mutex_lock(&wh->sim_mutex);
+        pthread_cond_broadcast(&wh->lock_cv);
+        pthread_mutex_unlock(&wh->sim_mutex);
+    }
+}
+
+/* Release a single order line's physical box mutex, signal its oldest FIFO waiter,
+ * and settle its reservation according to mode (COMMIT / ROLLBACK / KEEP_RESERVE). */
+static void release_single_line_lock(WsWarehouse *wh,
+                                     WsRobot *robot,
+                                     WsOrder *order,
+                                     WsOrderLine *line,
+                                     WsLockReleaseMode mode,
+                                     double sim_t,
+                                     bool log_releases) {
+    if (!line) return;
+    if (line->reserved && mode == WS_REL_ROLLBACK && line->item_id >= 0) {
+        double uncomm = line->reserved_qty;
+        if (uncomm > 0.0) {
             pthread_mutex_lock(&wh->inventory_mutex);
             int idx = ws_find_item_idx_by_id_locked(wh, line->item_id);
             if (idx >= 0) {
@@ -290,50 +563,143 @@ static void release_order_locks(WsWarehouse *wh,
                 item->quantity_kg = item->available_qty;
             }
             pthread_mutex_unlock(&wh->inventory_mutex);
-            }
-            line->reserved_qty = 0.0;
-            line->reserved = false;
-        } else if (line->reserved && !rollback_reservations) {
-            /* Normal completion: clear any floating-point epsilon so nothing leaks */
-            double leftover = line->reserved_qty;
-            if (leftover > 0.0 && line->item_id >= 0) {
-                pthread_mutex_lock(&wh->inventory_mutex);
-                int idx = ws_find_item_idx_by_id_locked(wh, line->item_id);
-                if (idx >= 0) {
-                    WsItem *item = &wh->inventory[idx];
-                    double take = (leftover < item->reserved_qty) ? leftover : item->reserved_qty;
-                    if (take > item->total_qty) take = item->total_qty;
-                    if (take < 0.0) take = 0.0;
-                    item->total_qty = snap_near_int(item->total_qty - take);
-                    item->reserved_qty = snap_near_int(item->reserved_qty - take);
-                    if (item->total_qty < 0.0) item->total_qty = 0.0;
-                    if (item->reserved_qty < 0.0) item->reserved_qty = 0.0;
-                    item->available_qty = snap_near_int(item->total_qty - item->reserved_qty);
-                    if (item->available_qty < 0.0) item->available_qty = 0.0;
-                    item->quantity_kg = item->available_qty;
-                }
-                pthread_mutex_unlock(&wh->inventory_mutex);
-            }
-            line->reserved_qty = 0.0;
-            line->reserved = false;
         }
-        if (line->locked && line->item_id >= 0 && line->item_id < WS_MAX_ITEMS) {
-            int iid = line->item_id;
-            line->locked = false;
-
-            pthread_mutex_lock(&wh->robot_mutex);
-            wh->item_locks[iid].holder_robot_id = -1;
-            sync_robot_held_locked(wh, robot, order);
-            pthread_mutex_unlock(&wh->robot_mutex);
-
-            set_item_holder_ui(wh, iid, -1);
-            pthread_mutex_unlock(&wh->item_locks[iid].mutex);
-
-            if (log_releases) {
-                ws_trace_log(wh, "MUTEX_RELEASE", "R%d released mutex on '%s' (O#%d)",
-                             robot->id, line->item_name, order->id);
+        line->reserved_qty = 0.0;
+        line->reserved = false;
+    } else if (line->reserved && mode == WS_REL_COMMIT) {
+        double leftover = line->reserved_qty;
+        if (leftover > 0.0 && line->item_id >= 0) {
+            pthread_mutex_lock(&wh->inventory_mutex);
+            int idx = ws_find_item_idx_by_id_locked(wh, line->item_id);
+            if (idx >= 0) {
+                WsItem *item = &wh->inventory[idx];
+                double take = (leftover < item->reserved_qty) ? leftover : item->reserved_qty;
+                if (take > item->total_qty) take = item->total_qty;
+                if (take < 0.0) take = 0.0;
+                item->total_qty = snap_near_int(item->total_qty - take);
+                item->reserved_qty = snap_near_int(item->reserved_qty - take);
+                if (item->total_qty < 0.0) item->total_qty = 0.0;
+                if (item->reserved_qty < 0.0) item->reserved_qty = 0.0;
+                item->available_qty = snap_near_int(item->total_qty - item->reserved_qty);
+                if (item->available_qty < 0.0) item->available_qty = 0.0;
+                item->quantity_kg = item->available_qty;
             }
+            pthread_mutex_unlock(&wh->inventory_mutex);
         }
+        line->reserved_qty = 0.0;
+        line->reserved = false;
+    }
+
+    if (line->locked && line->item_id >= 0 && line->item_id < WS_MAX_ITEMS) {
+        int iid = line->item_id;
+        line->locked = false;
+
+        WsOrder woken;
+        bool did_wake = false;
+        int turn_id = -1;
+        int qlen = 0;
+
+        pthread_mutex_lock(&wh->robot_mutex);
+        wh->item_locks[iid].holder_robot_id = -1;
+        wh->item_locks[iid].holder_order_id = -1;
+        if (wh->item_locks[iid].turn_order_id == order->id) {
+            wh->item_locks[iid].turn_order_id = -1;
+            wh->item_locks[iid].turn_expires_sim_sec = 0.0;
+        }
+        sync_robot_held_locked(wh, robot, order);
+        did_wake = pop_next_waiter_locked(wh, iid, sim_t, &woken, &turn_id, &qlen);
+        if (did_wake) {
+            robot->signals_sent++;
+            record_robot_event_locked(robot, "SIGNAL", woken.id, iid);
+        }
+        pthread_mutex_unlock(&wh->robot_mutex);
+
+        set_item_holder_ui(wh, iid, -1);
+        sync_item_wait_meta_ui(wh, iid, turn_id, qlen);
+        pthread_mutex_unlock(&wh->item_locks[iid].mutex);
+
+        if (log_releases) {
+            ws_trace_log(wh, "MUTEX_RELEASE", "R%d released box lock on '%s' (O#%d)",
+                         robot->id, line->item_name, order->id);
+        }
+        if (did_wake) {
+            enqueue_woken_order(wh, &woken, iid, line->item_name, robot->id, "LOCK_SIGNAL");
+        }
+    }
+}
+
+/* Atomically verify and reserve stock for ALL unpicked lines under inventory_mutex.
+ * This prevents overselling and partial-order failures while allowing each robot
+ * to hold strictly ONE physical item box lock at a time during picking! */
+static bool reserve_all_lines_atomic(WsWarehouse *wh,
+                                     WsOrder *order,
+                                     char *failed_reason,
+                                     size_t reason_sz) {
+    pthread_mutex_lock(&wh->inventory_mutex);
+    for (int i = 0; i < order->line_count; i++) {
+        WsOrderLine *line = &order->lines[i];
+        double needed = line->qty - line->picked_qty;
+        if (needed <= 1e-9 || line->reserved) continue;
+        if (line->item_id < 0 || line->item_id >= WS_MAX_ITEMS) {
+            pthread_mutex_unlock(&wh->inventory_mutex);
+            if (failed_reason && reason_sz > 0) {
+                snprintf(failed_reason, reason_sz,
+                         "Item '%s' not found in inventory", line->item_name);
+            }
+            return false;
+        }
+        int idx = ws_find_item_idx_by_id_locked(wh, line->item_id);
+        if (idx < 0) {
+            pthread_mutex_unlock(&wh->inventory_mutex);
+            if (failed_reason && reason_sz > 0) {
+                snprintf(failed_reason, reason_sz, "Item '%s' removed", line->item_name);
+            }
+            return false;
+        }
+        if (wh->inventory[idx].available_qty + 1e-9 < needed) {
+            double avail = wh->inventory[idx].available_qty;
+            pthread_mutex_unlock(&wh->inventory_mutex);
+            if (failed_reason && reason_sz > 0) {
+                snprintf(failed_reason, reason_sz,
+                         "O#%d shortage on '%s': need %.2f %s, avail %.2f %s (atomic upfront reserve, 0 box lock needed)",
+                         order->id, line->item_name, needed, line->unit, avail, line->unit);
+            }
+            return false;
+        }
+    }
+
+    /* All lines verified -> reserve atomically in the same critical section */
+    for (int i = 0; i < order->line_count; i++) {
+        WsOrderLine *line = &order->lines[i];
+        double needed = line->qty - line->picked_qty;
+        if (needed <= 1e-9 || line->reserved) continue;
+        int idx = ws_find_item_idx_by_id_locked(wh, line->item_id);
+        if (idx >= 0) {
+            WsItem *item = &wh->inventory[idx];
+            item->reserved_qty = snap_near_int(item->reserved_qty + needed);
+            item->available_qty = snap_near_int(item->total_qty - item->reserved_qty);
+            if (item->available_qty < 0.0) item->available_qty = 0.0;
+            item->quantity_kg = item->available_qty;
+            line->reserved_qty = needed;
+            line->reserved = true;
+        }
+    }
+    pthread_mutex_unlock(&wh->inventory_mutex);
+    order->preempt_reserved = true;
+    return true;
+}
+
+/* Release all item locks held by this order, signal FIFO waiters (baton pass),
+ * and handle uncommitted reservations per mode (COMMIT / ROLLBACK / KEEP_RESERVE). */
+static void release_order_locks_ex(WsWarehouse *wh,
+                                   WsRobot *robot,
+                                   WsOrder *order,
+                                   WsLockReleaseMode mode,
+                                   bool log_releases) {
+    double sim_t = current_sim_time(wh);
+
+    for (int i = order->line_count - 1; i >= 0; i--) {
+        release_single_line_lock(wh, robot, order, &order->lines[i], mode, sim_t, log_releases);
     }
 
     pthread_mutex_lock(&wh->robot_mutex);
@@ -461,38 +827,15 @@ static void wait_while_paused_or_halted(WsWarehouse *wh, WsRobot *robot) {
     pthread_mutex_unlock(&wh->sim_mutex);
 }
 
-static int compare_line_item_id(const void *a, const void *b, void *order_ptr) {
-    const int ia = *(const int *)a;
-    const int ib = *(const int *)b;
-    const WsOrder *order = (const WsOrder *)order_ptr;
-    int ida = order->lines[ia].item_id;
-    int idb = order->lines[ib].item_id;
-    if (ida < idb) return -1;
-    if (ida > idb) return 1;
-    return ia - ib;
-}
-
-static void sort_indices_canonical(int *indices, int count, const WsOrder *order) {
-    /* Insertion sort (count <= WS_MAX_ORDER_LINES=16) for pure C11 portability */
-    for (int i = 1; i < count; i++) {
-        int key = indices[i];
-        int j = i - 1;
-        while (j >= 0 && compare_line_item_id(&indices[j], &key, (void *)order) > 0) {
-            indices[j + 1] = indices[j];
-            j--;
-        }
-        indices[j + 1] = key;
-    }
-}
-
 static void *aging_worker(void *arg) {
     WsWarehouse *wh = (WsWarehouse *)arg;
     while (!atomic_load(&wh->stop_requested)) {
         pthread_mutex_lock(&wh->sim_mutex);
         bool active = !wh->paused && !wh->deadlock_halted;
+        double sim_t = wh->sim_time_sec;
         pthread_mutex_unlock(&wh->sim_mutex);
         if (active) {
-            ws_queue_apply_aging(&wh->queue, waresync_now_ms());
+            ws_queue_apply_aging_sim(&wh->queue, sim_t);
         }
         sleep_ms(200);
     }
@@ -522,6 +865,7 @@ static void promote_due_scheduled_orders(WsWarehouse *wh, double sim_t) {
     for (int k = 0; k < due_count; k++) {
         due[k].state = WS_ORDER_PENDING;
         due[k].arrival_ms = waresync_now_ms();
+        due[k].arrival_sim_sec = sim_t;
         due[k].pcb.pid = due[k].id;
         due[k].pcb.state = WS_PROC_READY;
         due[k].pcb.assigned_cpu = -1;
@@ -578,14 +922,27 @@ static void handle_victim_abort(WsWarehouse *wh, WsRobot *robot, WsOrder *order)
     }
     if (off == 0) snprintf(held_desc, sizeof(held_desc), "none");
 
-    /* Roll back uncommitted reservations & release all held mutexes cleanly */
-    release_order_locks(wh, robot, order, true, true);
+    /* Release any held semaphores, roll back uncommitted reservations & unlock mutexes */
+    release_order_locks_ex(wh, robot, order, WS_REL_ROLLBACK, true);
+    release_order_turn_tokens(wh, order);
+    release_sem_slot(wh, robot, &wh->resources.pathway_slots,
+                     &wh->resources.pathway_used, &robot->in_pathway);
+    release_sem_slot(wh, robot, &wh->resources.packing_slots,
+                     &wh->resources.packing_used, &robot->in_packing);
 
-    /* Save PCB & reset order for clean retry with brief backoff (avoids immediate livelock) */
+    /* Save PCB & reset order with exponential backoff + jitter (prevents livelock!) */
     double sim_t = current_sim_time(wh);
     order->rollback_count++;
+    int shift = (order->rollback_count > 3) ? 3 : order->rollback_count;
+    double backoff = 0.28 * (double)(1 << shift);
+    if (backoff > 2.4) backoff = 2.4;
+    double jitter = (double)(ws_rand_u32(&wh->rng_state) % 240U) / 1000.0;
     order->assigned_robot_id = -1;
-    order->retry_after_sec = sim_t + 0.45;
+    order->preempt_reserved = false;
+    order->has_waiter_turn = false;
+    order->waiting_item_id = -1;
+    order->waiting_item_name[0] = '\0';
+    order->retry_after_sec = sim_t + backoff + jitter;
     order->state = WS_ORDER_PENDING;
     order->pcb.state = WS_PROC_READY;
     order->pcb.assigned_cpu = -1;
@@ -609,6 +966,9 @@ static void handle_victim_abort(WsWarehouse *wh, WsRobot *robot, WsOrder *order)
     robot->held_count = 0;
     robot->waiting_item_id = -1;
     robot->waiting_item_name[0] = '\0';
+    robot->target_item_id = -1;
+    robot->target_item_name[0] = '\0';
+    record_robot_event_locked(robot, "PREEMPT", order->id, -1);
     pthread_mutex_unlock(&wh->robot_mutex);
 
     ws_queue_push(&wh->queue, order, &wh->stop_requested);
@@ -639,13 +999,16 @@ static void *robot_worker(void *arg) {
             continue;
         }
 
+        double sim_t = current_sim_time(wh);
+        reclaim_expired_turns(wh, sim_t);
+        WsLockAvailTable lock_tbl;
         pthread_mutex_lock(&wh->robot_mutex);
         WsSchedAlgo effective_algo = wh->use_global_algo ? wh->global_algo : robot->algo;
+        build_lock_avail_table_locked(wh, sim_t, false, &lock_tbl);
         pthread_mutex_unlock(&wh->robot_mutex);
 
-        double sim_t = current_sim_time(wh);
         WsOrder order;
-        if (!ws_queue_pop_eligible(&wh->queue, effective_algo, sim_t, &order)) {
+        if (!ws_queue_pop_eligible_ex(&wh->queue, effective_algo, sim_t, &lock_tbl, &order)) {
             wait_brief_on_lock_cv(wh, 25);
             continue;
         }
@@ -665,6 +1028,9 @@ static void *robot_worker(void *arg) {
 
         order.assigned_robot_id = robot->id;
         order.state = WS_ORDER_IN_PROGRESS;
+        order.waiting_item_id = -1;
+        order.waiting_item_name[0] = '\0';
+        order.wait_queue_pos = 0;
         if (!order.started) {
             order.started = true;
             order.start_ms = waresync_now_ms();
@@ -679,9 +1045,10 @@ static void *robot_worker(void *arg) {
         pcb_sync_locks(&order.pcb, &order, NULL);
         if (order.pcb.context_switches > 0) {
             ws_trace_log(wh, "PCB_RESTORE",
-                         "PID=%d restored on R%d (PC=L%d:U%.0f, CS=%d, cpu=%.0fms)",
+                         "PID=%d restored on R%d (PC=L%d:U%.0f, CS=%d, cpu=%.0fms%s)",
                          order.pcb.pid, robot->id, order.pcb.pc_line, order.pcb.pc_unit,
-                         order.pcb.context_switches, order.pcb.cpu_time_ms);
+                         order.pcb.context_switches, order.pcb.cpu_time_ms,
+                         order.has_waiter_turn ? ", turn-token" : "");
         } else {
             snprintf(order.pcb.last_save_reason, sizeof(order.pcb.last_save_reason), "DISPATCH");
         }
@@ -689,30 +1056,307 @@ static void *robot_worker(void *arg) {
 
         char summary[WS_MAX_NAME_LEN];
         summarize_order_items(&order, summary, sizeof(summary));
-        ws_trace_log(wh, "DISPATCH", "R%d dispatched O#%d [%s] (algo=%s, prio=%d)",
+        ws_trace_log(wh, "DISPATCH", "R%d dispatched O#%d [%s] (algo=%s, prio=%d%s)",
                      robot->id, order.id, summary,
-                     waresync_algo_to_str(effective_algo), order.priority);
+                     waresync_algo_to_str(effective_algo), order.priority,
+                     order.has_waiter_turn ? ", TURN" : "");
+
+        pthread_mutex_lock(&wh->robot_mutex);
+        robot->target_item_id = (order.line_count > 0) ? order.lines[0].item_id : -1;
+        if (order.line_count > 0) {
+            snprintf(robot->target_item_name, WS_MAX_NAME_LEN, "%s", order.lines[0].item_name);
+        } else {
+            robot->target_item_name[0] = '\0';
+        }
+        pthread_mutex_unlock(&wh->robot_mutex);
 
         set_robot_status(wh, robot, WS_ROBOT_MOVING_TO_SHELF,
                          order.id, summary, order.total_qty, order.progress_pct);
 
-        /* Determine lock acquisition order:
-         *   Prevention ON : Strict Canonical Lock Ordering (ascending item_id) -> breaks Circular Wait.
-         *                   NOTE: This is Deadlock PREVENTION, distinct from Banker's Algorithm (avoidance).
-         *   Prevention OFF: Raw order-line sequence (allows Hold & Wait + Circular Wait). */
+        /* Determine lock strategy:
+         *   Prevention ON : STRICTLY AT MOST 1 PHYSICAL BOX LOCK PER ROBOT!
+         *                   Upfront atomic all-or-nothing reservation under inventory_mutex,
+         *                   then lock(line[i]) -> pick -> unlock(line[i]) one box at a time.
+         *                   Breaks Hold & Wait physically AND avoids blocking other boxes.
+         *   Prevention OFF: Multi-lock Hold & Wait in raw order-line sequence so WFG DFS
+         *                   reliably detects and demonstrates Circular Wait deadlocks. */
         int acq_order[WS_MAX_ORDER_LINES];
         for (int i = 0; i < order.line_count; i++) acq_order[i] = i;
         bool prevent = atomic_load(&wh->resources.prevent_deadlock);
-        if (prevent) {
-            sort_indices_canonical(acq_order, order.line_count, &order);
+
+        /* Counting Semaphore: Pathway Gate (strict global hierarchy: Pathway -> Box -> Packing) */
+        if (!acquire_sem_interruptible(wh, robot,
+                                       &wh->resources.pathway_slots,
+                                       &wh->resources.pathway_used,
+                                       &wh->resources.pathway_waiters,
+                                       &robot->in_pathway,
+                                       "Pathway")) {
+            if (atomic_load(&wh->stop_requested)) break;
+            if (atomic_load(&robot->abort_for_recovery)) {
+                handle_victim_abort(wh, robot, &order);
+                continue;
+            }
         }
 
-        /* Phase 1: ACQUIRING LOCK + All-or-Nothing Stock Reservation */
+        /* Common loop state */
         bool aborted_victim = false;
+        bool deferred_order = false;
+        bool preempted_rr = false;
+        int deferred_item_id = -1;
+        char deferred_item_name[WS_MAX_NAME_LEN];
+        deferred_item_name[0] = '\0';
         bool failed_stock = false;
-        char failed_reason[96];
+        char failed_reason[128];
         failed_reason[0] = '\0';
+        double quantum_elapsed_ms = 0.0;
+        double units_picked_this_slice = 0.0;
+        uint64_t last_tick_ms = waresync_now_ms();
 
+        if (prevent) {
+            /* Step 1 (Prevention ON): Atomic upfront reservation across ALL lines (microseconds) */
+            if (!reserve_all_lines_atomic(wh, &order, failed_reason, sizeof(failed_reason))) {
+                failed_stock = true;
+            } else {
+                /* Step 2 (Prevention ON): Visit ONE box at a time (held_count <= 1 ALWAYS!) */
+                for (int i = 0; i < order.line_count; i++) {
+                    WsOrderLine *line = &order.lines[i];
+                    if (line->picked_qty + 1e-9 >= line->qty) continue;
+                    if (line->item_id < 0 || line->item_id >= WS_MAX_ITEMS) {
+                        failed_stock = true;
+                        snprintf(failed_reason, sizeof(failed_reason),
+                                 "Item '%s' not found in inventory", line->item_name);
+                        break;
+                    }
+
+                    pthread_mutex_lock(&wh->robot_mutex);
+                    robot->target_item_id = line->item_id;
+                    snprintf(robot->target_item_name, WS_MAX_NAME_LEN, "%s", line->item_name);
+                    pthread_mutex_unlock(&wh->robot_mutex);
+
+                    set_robot_status(wh, robot, WS_ROBOT_MOVING_TO_SHELF,
+                                     order.id, line->item_name, line->qty, order.progress_pct);
+
+                    /* Acquire ONLY this single box's mutex */
+                    for (;;) {
+                        if (atomic_load(&wh->stop_requested)) break;
+                        if (atomic_load(&robot->abort_for_recovery)) {
+                            aborted_victim = true;
+                            break;
+                        }
+                        pthread_mutex_lock(&wh->sim_mutex);
+                        bool halted = wh->paused || wh->deadlock_halted;
+                        double cur_t = wh->sim_time_sec;
+                        pthread_mutex_unlock(&wh->sim_mutex);
+                        if (halted) {
+                            wait_while_paused_or_halted(wh, robot);
+                            continue;
+                        }
+
+                        bool turn_blocked = false;
+                        pthread_mutex_lock(&wh->robot_mutex);
+                        WsItemLock *il = &wh->item_locks[line->item_id];
+                        if (il->turn_order_id > 0 && il->turn_expires_sim_sec <= cur_t + 1e-6) {
+                            il->turn_order_id = -1;
+                            il->turn_expires_sim_sec = 0.0;
+                        }
+                        if (il->turn_order_id > 0 && il->turn_order_id != order.id) {
+                            turn_blocked = true;
+                        }
+                        pthread_mutex_unlock(&wh->robot_mutex);
+
+                        int tr = turn_blocked ? EBUSY : pthread_mutex_trylock(&wh->item_locks[line->item_id].mutex);
+                        if (tr == 0) {
+                            line->locked = true;
+                            int new_turn = -1;
+                            int new_qlen = 0;
+                            pthread_mutex_lock(&wh->robot_mutex);
+                            WsItemLock *lk = &wh->item_locks[line->item_id];
+                            lk->holder_robot_id = robot->id;
+                            lk->holder_order_id = order.id;
+                            if (lk->turn_order_id == order.id) {
+                                lk->turn_order_id = -1;
+                                lk->turn_expires_sim_sec = 0.0;
+                                order.has_waiter_turn = false;
+                            }
+                            new_turn = lk->turn_order_id;
+                            new_qlen = lk->waiter_count;
+                            if (robot->waiting_item_id == line->item_id) {
+                                robot->waiting_item_id = -1;
+                                robot->waiting_item_name[0] = '\0';
+                            }
+                            sync_robot_held_locked(wh, robot, &order);
+                            robot->state = WS_ROBOT_MOVING_TO_SHELF;
+                            pthread_mutex_unlock(&wh->robot_mutex);
+
+                            remove_item_waiter(wh, line->item_id, robot->id);
+                            set_item_holder_ui(wh, line->item_id, robot->id);
+                            sync_item_wait_meta_ui(wh, line->item_id, new_turn, new_qlen);
+                            order.pcb.state = WS_PROC_RUNNING;
+                            pcb_sync_locks(&order.pcb, &order, NULL);
+                            update_order_state(wh, &order);
+
+                            ws_trace_log(wh, "MUTEX_ACQUIRE",
+                                         "R%d locked box '%s' (O#%d, 1-lock max)",
+                                         robot->id, line->item_name, order.id);
+                            break;
+                        }
+
+                        if (!order.escalated) {
+                            deferred_order = true;
+                            deferred_item_id = line->item_id;
+                            snprintf(deferred_item_name, WS_MAX_NAME_LEN, "%s", line->item_name);
+                            break;
+                        }
+
+                        bool newly_waiting = false;
+                        pthread_mutex_lock(&wh->robot_mutex);
+                        if (robot->waiting_item_id != line->item_id) {
+                            robot->waiting_item_id = line->item_id;
+                            snprintf(robot->waiting_item_name, WS_MAX_NAME_LEN, "%s", line->item_name);
+                            newly_waiting = true;
+                        }
+                        robot->state = WS_ROBOT_WAITING_RESOURCE;
+                        pthread_mutex_unlock(&wh->robot_mutex);
+
+                        add_item_waiter(wh, line->item_id, robot->id);
+                        if (newly_waiting) {
+                            order.pcb.state = WS_PROC_WAITING;
+                            pcb_sync_locks(&order.pcb, &order, line->item_name);
+                            pcb_format_saved_ctx(&order, "WAITING_BOX");
+                            update_order_state(wh, &order);
+                            ws_trace_log(wh, "MUTEX_WAIT",
+                                         "R%d waiting for box '%s' (O#%d, holding 0 other locks)",
+                                         robot->id, line->item_name, order.id);
+                        }
+                        wait_brief_on_lock_cv(wh, 20);
+                    }
+
+                    if (atomic_load(&wh->stop_requested) || aborted_victim || deferred_order || failed_stock) {
+                        break;
+                    }
+
+                    /* Pick ONLY this box's quantity while holding strictly this 1 lock */
+                    set_robot_status(wh, robot, WS_ROBOT_PICKING,
+                                     order.id, line->item_name, line->qty, order.progress_pct);
+                    double pick_accum = 0.0;
+                    last_tick_ms = waresync_now_ms();
+                    while (line->picked_qty + 1e-9 < line->qty) {
+                        if (atomic_load(&wh->stop_requested)) break;
+                        if (atomic_load(&robot->abort_for_recovery)) {
+                            aborted_victim = true;
+                            break;
+                        }
+                        pthread_mutex_lock(&wh->sim_mutex);
+                        bool halted = wh->paused || wh->deadlock_halted;
+                        double speed = wh->sim_speed;
+                        pthread_mutex_unlock(&wh->sim_mutex);
+                        if (halted) {
+                            wait_while_paused_or_halted(wh, robot);
+                            last_tick_ms = waresync_now_ms();
+                            continue;
+                        }
+
+                        sleep_ms(25);
+                        uint64_t now_ms = waresync_now_ms();
+                        double real_dt = (double)(now_ms - last_tick_ms) / 1000.0;
+                        last_tick_ms = now_ms;
+                        if (real_dt > 0.1) real_dt = 0.1;
+
+                        double remaining = line->qty - line->picked_qty;
+                        double uncomm_rem = remaining - pick_accum;
+                        if (uncomm_rem < 0.0) uncomm_rem = 0.0;
+                        double step_qty = waresync_clamp_pick_delta(uncomm_rem, robot, speed, real_dt);
+                        pick_accum += step_qty;
+
+                        double deduct = 0.0;
+                        if (pick_accum >= remaining - 1e-9) {
+                            deduct = remaining;
+                            pick_accum = 0.0;
+                        } else if (pick_accum >= 1.0 - 1e-9) {
+                            deduct = floor(pick_accum + 1e-9);
+                            if (deduct > remaining) deduct = remaining;
+                            pick_accum -= deduct;
+                        }
+
+                        if (deduct > 0.0) {
+                            pthread_mutex_lock(&wh->inventory_mutex);
+                            int idx = ws_find_item_idx_by_id_locked(wh, line->item_id);
+                            if (idx >= 0) {
+                                WsItem *item = &wh->inventory[idx];
+                                if (deduct > item->reserved_qty) deduct = item->reserved_qty;
+                                if (deduct > item->total_qty) deduct = item->total_qty;
+                                if (deduct < 0.0) deduct = 0.0;
+                                item->total_qty = snap_near_int(item->total_qty - deduct);
+                                item->reserved_qty = snap_near_int(item->reserved_qty - deduct);
+                                if (item->total_qty < 0.0) item->total_qty = 0.0;
+                                if (item->reserved_qty < 0.0) item->reserved_qty = 0.0;
+                                item->available_qty = snap_near_int(item->total_qty - item->reserved_qty);
+                                if (item->available_qty < 0.0) item->available_qty = 0.0;
+                                item->quantity_kg = item->available_qty;
+                            }
+                            pthread_mutex_unlock(&wh->inventory_mutex);
+
+                            line->picked_qty = snap_near_int(line->picked_qty + deduct);
+                            if (line->picked_qty > line->qty) line->picked_qty = line->qty;
+                            line->reserved_qty = snap_near_int(line->reserved_qty - deduct);
+                            if (line->reserved_qty < 0.0) line->reserved_qty = 0.0;
+                            if (line->reserved_qty <= 1e-9) {
+                                line->reserved_qty = 0.0;
+                                line->reserved = false;
+                            }
+                            units_picked_this_slice += deduct;
+                            pthread_mutex_lock(&wh->robot_mutex);
+                            robot->last_pick_seq++;
+                            pthread_mutex_unlock(&wh->robot_mutex);
+                        }
+
+                        recompute_order_progress(&order);
+                        double smooth_pct = order.progress_pct;
+                        if (order.total_qty > 1e-9 && pick_accum > 0.0) {
+                            smooth_pct = ((order.picked_qty + pick_accum) / order.total_qty) * 100.0;
+                            if (smooth_pct > 99.5) smooth_pct = 99.5;
+                        }
+                        set_robot_status(wh, robot, WS_ROBOT_PICKING,
+                                         order.id, line->item_name, line->qty, smooth_pct);
+
+                        quantum_elapsed_ms += real_dt * 1000.0 * speed;
+                        order.pcb.cpu_time_ms += real_dt * 1000.0 * speed;
+                        order.pcb.quantum_used_ms = quantum_elapsed_ms;
+                        order.pcb.quantum_limit_ms = wh->rr_quantum_ms;
+                        order.pcb.state = WS_PROC_RUNNING;
+                        pcb_sync_pc(&order);
+                        if (deduct > 0.0) {
+                            update_order_state(wh, &order);
+                        }
+                        if (effective_algo == WS_ALGO_RR &&
+                            deduct > 0.0 &&
+                            quantum_elapsed_ms >= (double)wh->rr_quantum_ms &&
+                            units_picked_this_slice >= 1.0 - 1e-6 &&
+                            order.progress_pct < 99.9) {
+                            preempted_rr = true;
+                            break;
+                        }
+                    }
+
+                    /* Immediately RELEASE this single box lock and signal its FIFO waiter
+                     * BEFORE moving to the next box (so robot NEVER holds 2 locks!). */
+                    WsLockReleaseMode rel_mode =
+                        (atomic_load(&wh->stop_requested) || aborted_victim)
+                            ? WS_REL_ROLLBACK
+                            : (preempted_rr ? WS_REL_KEEP_RESERVE : WS_REL_COMMIT);
+                    if (line->picked_qty + 1e-9 >= line->qty && rel_mode == WS_REL_KEEP_RESERVE) {
+                        rel_mode = WS_REL_COMMIT;
+                    }
+                    release_single_line_lock(wh, robot, &order, line, rel_mode,
+                                             current_sim_time(wh),
+                                             !atomic_load(&wh->stop_requested));
+                    if (atomic_load(&wh->stop_requested) || aborted_victim || preempted_rr) {
+                        break;
+                    }
+                }
+            }
+        } else {
+        /* Phase 1 (Prevention OFF — Unprotected WFG Deadlock Demo): ACQUIRE ALL in raw order */
         for (int step = 0; step < order.line_count; step++) {
             int li = acq_order[step];
             WsOrderLine *line = &order.lines[li];
@@ -727,7 +1371,37 @@ static void *robot_worker(void *arg) {
                 break;
             }
 
-            /* Try acquiring this item's mutex (non-blocking trylock enables WFG detection & instant pause/stop) */
+            pthread_mutex_lock(&wh->robot_mutex);
+            robot->target_item_id = line->item_id;
+            snprintf(robot->target_item_name, WS_MAX_NAME_LEN, "%s", line->item_name);
+            pthread_mutex_unlock(&wh->robot_mutex);
+
+            /* Fast-fail stock shortage check (Prevention ON only; avoids parking an
+             * unfulfillable order behind a long picker for 50+ seconds). Final authoritative
+             * check still happens inside the item mutex critical section! */
+            if (prevent && !line->reserved) {
+                pthread_mutex_lock(&wh->inventory_mutex);
+                int qidx = ws_find_item_idx_by_id_locked(wh, line->item_id);
+                if (qidx < 0) {
+                    pthread_mutex_unlock(&wh->inventory_mutex);
+                    failed_stock = true;
+                    snprintf(failed_reason, sizeof(failed_reason),
+                             "Item '%s' removed", line->item_name);
+                    break;
+                } else if (wh->inventory[qidx].available_qty + 1e-9 < needed) {
+                    double avail = wh->inventory[qidx].available_qty;
+                    pthread_mutex_unlock(&wh->inventory_mutex);
+                    failed_stock = true;
+                    snprintf(failed_reason, sizeof(failed_reason),
+                             "O#%d shortage on '%s': need %.2f %s, avail %.2f %s (fast-fail, 0 wasted wait)",
+                             order.id, line->item_name, needed, line->unit, avail, line->unit);
+                    break;
+                }
+                pthread_mutex_unlock(&wh->inventory_mutex);
+            }
+
+            /* Try acquiring this item's mutex (non-blocking defer in Prevention ON;
+             * hold-and-wait blocking with WFG cycle detection in Prevention OFF). */
             for (;;) {
                 if (atomic_load(&wh->stop_requested)) break;
                 if (atomic_load(&robot->abort_for_recovery)) {
@@ -736,18 +1410,45 @@ static void *robot_worker(void *arg) {
                 }
                 pthread_mutex_lock(&wh->sim_mutex);
                 bool halted = wh->paused || wh->deadlock_halted;
+                double cur_t = wh->sim_time_sec;
                 pthread_mutex_unlock(&wh->sim_mutex);
                 if (halted) {
                     wait_while_paused_or_halted(wh, robot);
                     continue;
                 }
 
-                int tr = pthread_mutex_trylock(&wh->item_locks[line->item_id].mutex);
+                /* Respect logical waiter-turn tokens so newcomers cannot hijack a woken waiter */
+                bool turn_blocked = false;
+                if (prevent) {
+                    pthread_mutex_lock(&wh->robot_mutex);
+                    WsItemLock *il = &wh->item_locks[line->item_id];
+                    if (il->turn_order_id > 0 && il->turn_expires_sim_sec <= cur_t + 1e-6) {
+                        il->turn_order_id = -1;
+                        il->turn_expires_sim_sec = 0.0;
+                    }
+                    if (il->turn_order_id > 0 && il->turn_order_id != order.id) {
+                        turn_blocked = true;
+                    }
+                    pthread_mutex_unlock(&wh->robot_mutex);
+                }
+
+                int tr = turn_blocked ? EBUSY : pthread_mutex_trylock(&wh->item_locks[line->item_id].mutex);
                 if (tr == 0) {
                     /* Mutex acquired! */
                     line->locked = true;
+                    int new_turn = -1;
+                    int new_qlen = 0;
                     pthread_mutex_lock(&wh->robot_mutex);
-                    wh->item_locks[line->item_id].holder_robot_id = robot->id;
+                    WsItemLock *il = &wh->item_locks[line->item_id];
+                    il->holder_robot_id = robot->id;
+                    il->holder_order_id = order.id;
+                    if (il->turn_order_id == order.id) {
+                        il->turn_order_id = -1;
+                        il->turn_expires_sim_sec = 0.0;
+                        order.has_waiter_turn = false;
+                    }
+                    new_turn = il->turn_order_id;
+                    new_qlen = il->waiter_count;
                     if (robot->waiting_item_id == line->item_id) {
                         robot->waiting_item_id = -1;
                         robot->waiting_item_name[0] = '\0';
@@ -758,6 +1459,7 @@ static void *robot_worker(void *arg) {
 
                     remove_item_waiter(wh, line->item_id, robot->id);
                     set_item_holder_ui(wh, line->item_id, robot->id);
+                    sync_item_wait_meta_ui(wh, line->item_id, new_turn, new_qlen);
                     order.pcb.state = WS_PROC_RUNNING;
                     pcb_sync_locks(&order.pcb, &order, NULL);
                     update_order_state(wh, &order);
@@ -767,37 +1469,55 @@ static void *robot_worker(void *arg) {
                                  robot->id, line->item_name, order.id,
                                  prevent ? ", canonical" : ", raw");
 
-                    /* All-or-Nothing stock check & reservation inside item's critical section */
-                    pthread_mutex_lock(&wh->inventory_mutex);
-                    int idx = ws_find_item_idx_by_id_locked(wh, line->item_id);
-                    if (idx < 0) {
-                        pthread_mutex_unlock(&wh->inventory_mutex);
-                        failed_stock = true;
-                        snprintf(failed_reason, sizeof(failed_reason),
-                                 "Item '%s' removed", line->item_name);
-                    } else {
-                        WsItem *item = &wh->inventory[idx];
-                        if (item->available_qty + 1e-9 < needed) {
-                            double avail = item->available_qty;
+                    /* Authoritative All-or-Nothing stock check & reservation inside critical section.
+                     * If this order already retained its reservation across an RR preemption,
+                     * line->reserved is true and we keep using it directly! */
+                    if (!line->reserved) {
+                        pthread_mutex_lock(&wh->inventory_mutex);
+                        int idx = ws_find_item_idx_by_id_locked(wh, line->item_id);
+                        if (idx < 0) {
                             pthread_mutex_unlock(&wh->inventory_mutex);
                             failed_stock = true;
                             snprintf(failed_reason, sizeof(failed_reason),
-                                     "O#%d shortage on '%s': need %.2f %s, avail %.2f %s (mutex prevented oversell)",
-                                     order.id, line->item_name, needed, line->unit, avail, line->unit);
+                                     "Item '%s' removed", line->item_name);
                         } else {
-                            item->reserved_qty += needed;
-                            item->available_qty = item->total_qty - item->reserved_qty;
-                            if (item->available_qty < 0.0) item->available_qty = 0.0;
-                            item->quantity_kg = item->available_qty;
-                            line->reserved_qty = needed;
-                            line->reserved = true;
-                            pthread_mutex_unlock(&wh->inventory_mutex);
+                            WsItem *item = &wh->inventory[idx];
+                            if (item->available_qty + 1e-9 < needed) {
+                                double avail = item->available_qty;
+                                pthread_mutex_unlock(&wh->inventory_mutex);
+                                failed_stock = true;
+                                snprintf(failed_reason, sizeof(failed_reason),
+                                         "O#%d shortage on '%s': need %.2f %s, avail %.2f %s (mutex prevented oversell)",
+                                         order.id, line->item_name, needed, line->unit, avail, line->unit);
+                            } else {
+                                item->reserved_qty = snap_near_int(item->reserved_qty + needed);
+                                item->available_qty = snap_near_int(item->total_qty - item->reserved_qty);
+                                if (item->available_qty < 0.0) item->available_qty = 0.0;
+                                item->quantity_kg = item->available_qty;
+                                line->reserved_qty = needed;
+                                line->reserved = true;
+                                pthread_mutex_unlock(&wh->inventory_mutex);
+                            }
                         }
                     }
                     break;
                 }
 
-                /* Mutex contended (EBUSY): robot enters BLOCKED state */
+                /* Mutex contended (EBUSY):
+                 * - Prevention ON & not yet escalated: DO NOT HOLD ROBOT IDLE!
+                 *   Release held locks + pathway slot, save PCB, park order in item's FIFO
+                 *   WAITING queue, and immediately switch robot to another READY order!
+                 *   (Zero extra threads; holder signals wakeup directly on unlock.)
+                 * - Prevention ON & escalated multi-item order: canonical-order wait so
+                 *   single-item streams can never starve it forever (still deadlock-free!).
+                 * - Prevention OFF: hold-and-wait blocking + WFG DFS cycle detection. */
+                if (prevent && !order.escalated) {
+                    deferred_order = true;
+                    deferred_item_id = line->item_id;
+                    snprintf(deferred_item_name, WS_MAX_NAME_LEN, "%s", line->item_name);
+                    break;
+                }
+
                 bool newly_waiting = false;
                 pthread_mutex_lock(&wh->robot_mutex);
                 if (robot->waiting_item_id != line->item_id) {
@@ -812,7 +1532,7 @@ static void *robot_worker(void *arg) {
                 int cycle_ic = 0;
                 char chain[WS_MAX_CYCLE_TEXT];
                 bool cycle_found = false;
-                if (!atomic_load(&wh->resources.prevent_deadlock)) {
+                if (!prevent) {
                     cycle_found = ws_wfg_detect_cycle(wh, cycle_robots, &cycle_rc,
                                                        cycle_items, &cycle_ic,
                                                        chain, sizeof(chain));
@@ -839,7 +1559,7 @@ static void *robot_worker(void *arg) {
                 wait_brief_on_lock_cv(wh, 20);
             }
 
-            if (atomic_load(&wh->stop_requested) || aborted_victim || failed_stock) {
+            if (atomic_load(&wh->stop_requested) || aborted_victim || failed_stock || deferred_order) {
                 break;
             }
 
@@ -866,18 +1586,124 @@ static void *robot_worker(void *arg) {
                 }
             }
         }
+        } /* end Phase 1 (!prevent) */
 
         if (atomic_load(&wh->stop_requested)) {
-            release_order_locks(wh, robot, &order, true, false);
+            release_order_locks_ex(wh, robot, &order, WS_REL_ROLLBACK, false);
+            release_sem_slot(wh, robot, &wh->resources.pathway_slots,
+                             &wh->resources.pathway_used, &robot->in_pathway);
             break;
         }
         if (aborted_victim) {
             handle_victim_abort(wh, robot, &order);
             continue;
         }
+        if (deferred_order) {
+            /* Release any locks already grabbed for this order (breaks Hold & Wait).
+             * Keep reservations if upfront atomic reservation or RR preemption already ran! */
+            release_order_locks_ex(wh, robot, &order,
+                                   order.preempt_reserved ? WS_REL_KEEP_RESERVE : WS_REL_ROLLBACK,
+                                   true);
+            release_order_turn_tokens(wh, &order);
+            release_sem_slot(wh, robot, &wh->resources.pathway_slots,
+                             &wh->resources.pathway_used, &robot->in_pathway);
+
+            double park_t = current_sim_time(wh);
+            bool parked = false;
+            int qpos = 0;
+            int qlen = 0;
+            int turn_id = -1;
+
+            pthread_mutex_lock(&wh->robot_mutex);
+            WsItemLock *il = &wh->item_locks[deferred_item_id];
+            bool still_busy = (il->holder_robot_id > 0) ||
+                              (il->turn_order_id > 0 && il->turn_order_id != order.id &&
+                               il->turn_expires_sim_sec > park_t + 1e-6);
+            if (still_busy && wh->waiting_count < wh->waiting_capacity &&
+                il->waiter_count < WS_MAX_WAITING_ORDERS) {
+                order.defer_count++;
+                order.has_waiter_turn = false;
+                if (order.line_count >= 2 && order.defer_count >= 3) {
+                    order.escalated = true;
+                }
+                order.waiting_item_id = deferred_item_id;
+                snprintf(order.waiting_item_name, WS_MAX_NAME_LEN, "%s", deferred_item_name);
+                order.wait_started_sim_sec = park_t;
+                order.assigned_robot_id = -1;
+                order.pcb.state = WS_PROC_WAITING;
+                order.pcb.assigned_cpu = -1;
+                order.pcb.quantum_used_ms = 0.0;
+                order.pcb.context_switches++;
+                pcb_sync_locks(&order.pcb, &order, deferred_item_name);
+                pcb_format_saved_ctx(&order, "MUTEX_DEFER");
+
+                /* Enqueue FIFO under robot_mutex (same mutex as unlock -> zero lost wakeup!) */
+                bool already_in = false;
+                for (int k = 0; k < il->waiter_count; k++) {
+                    if (il->waiter_order_ids[k] == order.id) {
+                        already_in = true;
+                        qpos = k + 1;
+                        break;
+                    }
+                }
+                if (!already_in) {
+                    il->waiter_order_ids[il->waiter_count++] = order.id;
+                    qpos = il->waiter_count;
+                }
+                order.wait_queue_pos = qpos;
+                wh->waiting_orders[wh->waiting_count++] = order;
+                qlen = il->waiter_count;
+                turn_id = il->turn_order_id;
+
+                robot->defer_count++;
+                robot->context_switches++;
+                robot->target_item_id = -1;
+                robot->target_item_name[0] = '\0';
+                record_robot_event_locked(robot, "DEFER", order.id, deferred_item_id);
+                parked = true;
+            } else {
+                robot->target_item_id = -1;
+                robot->target_item_name[0] = '\0';
+            }
+            pthread_mutex_unlock(&wh->robot_mutex);
+
+            if (parked) {
+                sync_item_wait_meta_ui(wh, deferred_item_id, turn_id, qlen);
+                update_order_state(wh, &order);
+
+                pthread_mutex_lock(&wh->metrics_mutex);
+                wh->metrics.total_defers++;
+                wh->metrics.total_context_switches++;
+                pthread_mutex_unlock(&wh->metrics_mutex);
+
+                ws_trace_log(wh, "ORDER_PARKED",
+                             "R%d deferred O#%d -> WAITING['%s' #%d] (defer=%d%s); switching to next READY order",
+                             robot->id, order.id, deferred_item_name, qpos, order.defer_count,
+                             order.escalated ? ", ESCALATED" : "");
+                ws_trace_log(wh, "PCB_SAVE",
+                             "PID=%d parked (MUTEX_DEFER, state=WAITING, %s, CS=%d)",
+                             order.pcb.pid, order.pcb.saved_ctx, order.pcb.context_switches);
+            } else {
+                /* Holder released right as we checked -> return straight to READY (no lost wakeup!) */
+                order.state = WS_ORDER_PENDING;
+                order.assigned_robot_id = -1;
+                order.pcb.state = WS_PROC_READY;
+                order.pcb.assigned_cpu = -1;
+                pcb_sync_locks(&order.pcb, &order, NULL);
+                update_order_state(wh, &order);
+                ws_queue_push(&wh->queue, &order, &wh->stop_requested);
+            }
+
+            set_robot_status(wh, robot, WS_ROBOT_IDLE, -1, NULL, 0.0, 0.0);
+            continue;
+        }
         if (failed_stock) {
-            /* All-or-Nothing: zero partial deductions, release all held locks */
-            release_order_locks(wh, robot, &order, true, true);
+            /* All-or-Nothing: release all held locks & pathway slot, restore uncommitted reserve */
+            release_order_locks_ex(wh, robot, &order, WS_REL_ROLLBACK, true);
+            release_order_turn_tokens(wh, &order);
+            release_sem_slot(wh, robot, &wh->resources.pathway_slots,
+                             &wh->resources.pathway_used, &robot->in_pathway);
+            order.preempt_reserved = false;
             order.state = WS_ORDER_FAILED_STOCK;
             snprintf(order.fail_reason, sizeof(order.fail_reason), "%s", "INSUFFICIENT_STOCK");
             order.finish_ms = waresync_now_ms();
@@ -892,6 +1718,12 @@ static void *robot_worker(void *arg) {
             pcb_format_saved_ctx(&order, "SHORTAGE_ABORT");
             update_order_state(wh, &order);
 
+            pthread_mutex_lock(&wh->robot_mutex);
+            robot->target_item_id = -1;
+            robot->target_item_name[0] = '\0';
+            record_robot_event_locked(robot, "SHORTAGE", order.id, -1);
+            pthread_mutex_unlock(&wh->robot_mutex);
+
             pthread_mutex_lock(&wh->metrics_mutex);
             wh->metrics.orders_failed_stock++;
             pthread_mutex_unlock(&wh->metrics_mutex);
@@ -904,21 +1736,23 @@ static void *robot_worker(void *arg) {
             continue;
         }
 
-        /* Phase 2: PICKING (delta-time tick with whole-unit discrete deductions).
-         * Progress animates smoothly each tick, while inventory only deducts whole units
-         * (or the exact remaining fraction for fractional orders). Under Round Robin, a
-         * robot NEVER preempts mid-unit or before completing at least 1 full unit. */
+        /* Phase 2 (!prevent only — Prevention ON already picked box-by-box above!) */
+        if (!prevent) {
         set_robot_status(wh, robot, WS_ROBOT_PICKING,
                          order.id, summary, order.total_qty, order.progress_pct);
 
-        bool preempted_rr = false;
-        double quantum_elapsed_ms = 0.0;
-        double units_picked_this_slice = 0.0;
-        uint64_t last_tick_ms = waresync_now_ms();
+        last_tick_ms = waresync_now_ms();
 
         for (int i = 0; i < order.line_count; i++) {
             WsOrderLine *line = &order.lines[i];
             double pick_accum = 0.0;
+
+            if (line->picked_qty + 1e-9 < line->qty) {
+                pthread_mutex_lock(&wh->robot_mutex);
+                robot->target_item_id = line->item_id;
+                snprintf(robot->target_item_name, WS_MAX_NAME_LEN, "%s", line->item_name);
+                pthread_mutex_unlock(&wh->robot_mutex);
+            }
 
             while (line->picked_qty + 1e-9 < line->qty) {
                 if (atomic_load(&wh->stop_requested)) break;
@@ -987,6 +1821,9 @@ static void *robot_worker(void *arg) {
                         line->reserved = false;
                     }
                     units_picked_this_slice += deduct;
+                    pthread_mutex_lock(&wh->robot_mutex);
+                    robot->last_pick_seq++;
+                    pthread_mutex_unlock(&wh->robot_mutex);
                 }
 
                 recompute_order_progress(&order);
@@ -1023,9 +1860,12 @@ static void *robot_worker(void *arg) {
                 break;
             }
         }
+        } /* end Phase 2 (!prevent) */
 
         if (atomic_load(&wh->stop_requested)) {
-            release_order_locks(wh, robot, &order, true, false);
+            release_order_locks_ex(wh, robot, &order, WS_REL_ROLLBACK, false);
+            release_sem_slot(wh, robot, &wh->resources.pathway_slots,
+                             &wh->resources.pathway_used, &robot->in_pathway);
             break;
         }
         if (aborted_victim) {
@@ -1033,13 +1873,23 @@ static void *robot_worker(void *arg) {
             continue;
         }
 
-        /* Picking done (or RR slice ended): release all held item mutexes */
-        release_order_locks(wh, robot, &order, preempted_rr, true);
+        /* Picking done (or RR slice ended): release all held item mutexes & pathway slot.
+         * Under RR preemption, KEEP remaining reserved_qty logically reserved so no other
+         * order can steal stock mid-order and break All-or-Nothing atomicity! */
+        release_order_locks_ex(wh, robot, &order,
+                               preempted_rr ? WS_REL_KEEP_RESERVE : WS_REL_COMMIT,
+                               true);
+        release_sem_slot(wh, robot, &wh->resources.pathway_slots,
+                         &wh->resources.pathway_used, &robot->in_pathway);
 
         if (preempted_rr) {
+            order.preempt_reserved = true;
             pthread_mutex_lock(&wh->robot_mutex);
             robot->context_switches++;
             robot->state = WS_ROBOT_PREEMPTED;
+            robot->target_item_id = -1;
+            robot->target_item_name[0] = '\0';
+            record_robot_event_locked(robot, "PREEMPT", order.id, -1);
             pthread_mutex_unlock(&wh->robot_mutex);
 
             pthread_mutex_lock(&wh->metrics_mutex);
@@ -1064,10 +1914,24 @@ static void *robot_worker(void *arg) {
             continue;
         }
 
-        /* Phase 3: PACKAGING (bounded by packing_slots semaphore) */
+        /* Phase 3: PACKAGING (bounded by packing_slots counting semaphore) */
+        order.preempt_reserved = false;
+        pthread_mutex_lock(&wh->robot_mutex);
+        robot->target_item_id = -1;
+        robot->target_item_name[0] = '\0';
+        pthread_mutex_unlock(&wh->robot_mutex);
+
+        if (!acquire_sem_interruptible(wh, robot,
+                                       &wh->resources.packing_slots,
+                                       &wh->resources.packing_used,
+                                       &wh->resources.packing_waiters,
+                                       &robot->in_packing,
+                                       "Packing")) {
+            if (atomic_load(&wh->stop_requested)) break;
+        }
         set_robot_status(wh, robot, WS_ROBOT_PACKING,
                          order.id, summary, order.total_qty, 95.0);
-        int pack_remaining = 120;
+        int pack_remaining = 180;
         while (pack_remaining > 0 && !atomic_load(&wh->stop_requested)) {
             pthread_mutex_lock(&wh->sim_mutex);
             bool halted = wh->paused || wh->deadlock_halted;
@@ -1080,6 +1944,8 @@ static void *robot_worker(void *arg) {
             sleep_ms(20);
             pack_remaining -= (int)ceil(20.0 * clamp_speed(speed));
         }
+        release_sem_slot(wh, robot, &wh->resources.packing_slots,
+                         &wh->resources.packing_used, &robot->in_packing);
         if (atomic_load(&wh->stop_requested)) break;
 
         /* Completed */
@@ -1118,6 +1984,7 @@ static void *robot_worker(void *arg) {
 
         pthread_mutex_lock(&wh->robot_mutex);
         robot->tasks_completed++;
+        record_robot_event_locked(robot, "COMPLETE", order.id, -1);
         pthread_mutex_unlock(&wh->robot_mutex);
 
         ws_trace_log(wh, "ORDER_COMPLETED", "R%d completed O#%d [%s] at t=%.2fs",
@@ -1129,6 +1996,10 @@ static void *robot_worker(void *arg) {
         set_robot_status(wh, robot, WS_ROBOT_IDLE, -1, NULL, 0.0, 0.0);
     }
 
+    release_sem_slot(wh, robot, &wh->resources.pathway_slots,
+                     &wh->resources.pathway_used, &robot->in_pathway);
+    release_sem_slot(wh, robot, &wh->resources.packing_slots,
+                     &wh->resources.packing_used, &robot->in_packing);
     set_robot_status(wh, robot, WS_ROBOT_STOPPED, -1, NULL, 0.0, 0.0);
     return NULL;
 }
@@ -1154,21 +2025,24 @@ WsStatus waresync_resolve_deadlock(WsWarehouse *wh) {
             break;
         }
 
-        /* Deterministic victim selection inside cycle:
-         *   1. Lowest % progress completed
-         *   2. Tie-break: fewest held locks
-         *   3. Tie-break: latest arrival (highest created_at_sec, then highest order id) */
+        /* Deterministic victim selection inside cycle (anti-starvation!):
+         *   1. Fewest prior rollbacks (never repeatedly kill the same order!)
+         *   2. Lowest % progress completed
+         *   3. Tie-break: fewest held locks
+         *   4. Tie-break: latest arrival (highest created_at_sec, then highest order id) */
         int victim_rid = cycle_robots[0];
         WsRobot *vr = &wh->robots[victim_rid - 1];
         double best_pct = vr->progress_exact_pct;
         int best_held = vr->held_count;
         int best_oid = vr->current_order_id;
+        int best_rb = 0;
         double best_arr = -1.0;
 
         pthread_mutex_lock(&wh->orders_mutex);
         for (int i = 0; i < wh->order_count; i++) {
             if (wh->orders[i].id == best_oid) {
                 best_arr = wh->orders[i].created_at_sec;
+                best_rb = wh->orders[i].rollback_count;
                 break;
             }
         }
@@ -1178,29 +2052,36 @@ WsStatus waresync_resolve_deadlock(WsWarehouse *wh) {
             double r_pct = r->progress_exact_pct;
             int r_held = r->held_count;
             int r_oid = r->current_order_id;
+            int r_rb = 0;
             double r_arr = -1.0;
             for (int i = 0; i < wh->order_count; i++) {
                 if (wh->orders[i].id == r_oid) {
                     r_arr = wh->orders[i].created_at_sec;
+                    r_rb = wh->orders[i].rollback_count;
                     break;
                 }
             }
             bool better = false;
-            if (r_pct + 1e-6 < best_pct) {
+            if (r_rb < best_rb) {
                 better = true;
-            } else if (fabs(r_pct - best_pct) <= 1e-6) {
-                if (r_held < best_held) {
+            } else if (r_rb == best_rb) {
+                if (r_pct + 1e-6 < best_pct) {
                     better = true;
-                } else if (r_held == best_held) {
-                    if (r_arr > best_arr + 1e-6) {
+                } else if (fabs(r_pct - best_pct) <= 1e-6) {
+                    if (r_held < best_held) {
                         better = true;
-                    } else if (fabs(r_arr - best_arr) <= 1e-6 && r_oid > best_oid) {
-                        better = true;
+                    } else if (r_held == best_held) {
+                        if (r_arr > best_arr + 1e-6) {
+                            better = true;
+                        } else if (fabs(r_arr - best_arr) <= 1e-6 && r_oid > best_oid) {
+                            better = true;
+                        }
                     }
                 }
             }
             if (better) {
                 victim_rid = rid;
+                best_rb = r_rb;
                 best_pct = r_pct;
                 best_held = r_held;
                 best_oid = r_oid;
@@ -1348,6 +2229,7 @@ WsStatus waresync_set_robot_count(WsWarehouse *wh, int robot_count) {
                                                              : (2.0 + (double)(i % 4) * 0.5);
         new_robots[i].current_order_id = -1;
         new_robots[i].waiting_item_id = -1;
+        new_robots[i].target_item_id = -1;
         atomic_init(&new_robots[i].abort_for_recovery, false);
         new_robots[i].system_ptr = wh;
     }
@@ -1506,7 +2388,9 @@ WsStatus waresync_reset(WsWarehouse *wh) {
             wh->inventory[i].available_qty = wh->inventory[i].total_qty;
             wh->inventory[i].quantity_kg = wh->inventory[i].total_qty;
             wh->inventory[i].lock_holder_robot_id = -1;
+            wh->inventory[i].turn_order_id = -1;
             wh->inventory[i].waiting_count = 0;
+            wh->inventory[i].queued_waiter_count = 0;
             wh->inventory[i].in_deadlock_cycle = false;
         }
     } else {
@@ -1515,15 +2399,22 @@ WsStatus waresync_reset(WsWarehouse *wh) {
             wh->inventory[i].available_qty = wh->inventory[i].total_qty;
             wh->inventory[i].quantity_kg = wh->inventory[i].total_qty;
             wh->inventory[i].lock_holder_robot_id = -1;
+            wh->inventory[i].turn_order_id = -1;
             wh->inventory[i].waiting_count = 0;
+            wh->inventory[i].queued_waiter_count = 0;
             wh->inventory[i].in_deadlock_cycle = false;
         }
     }
     pthread_mutex_unlock(&wh->inventory_mutex);
 
     pthread_mutex_lock(&wh->robot_mutex);
+    wh->waiting_count = 0;
     for (int i = 0; i < WS_MAX_ITEMS; i++) {
         wh->item_locks[i].holder_robot_id = -1;
+        wh->item_locks[i].holder_order_id = -1;
+        wh->item_locks[i].turn_order_id = -1;
+        wh->item_locks[i].turn_expires_sim_sec = 0.0;
+        wh->item_locks[i].waiter_count = 0;
     }
     for (int i = 0; i < wh->robot_count; i++) {
         wh->robots[i].state = WS_ROBOT_IDLE;
@@ -1535,15 +2426,30 @@ WsStatus waresync_reset(WsWarehouse *wh) {
         wh->robots[i].tasks_completed = 0;
         wh->robots[i].context_switches = 0;
         wh->robots[i].rollback_count = 0;
+        wh->robots[i].defer_count = 0;
+        wh->robots[i].signals_sent = 0;
         wh->robots[i].held_count = 0;
         wh->robots[i].waiting_item_id = -1;
         wh->robots[i].waiting_item_name[0] = '\0';
+        wh->robots[i].target_item_id = -1;
+        wh->robots[i].target_item_name[0] = '\0';
+        wh->robots[i].in_pathway = false;
+        wh->robots[i].in_packing = false;
         wh->robots[i].in_deadlock_cycle = false;
+        wh->robots[i].last_pick_seq = 0;
+        wh->robots[i].last_event_seq = 0;
+        wh->robots[i].last_event_kind[0] = '\0';
+        wh->robots[i].last_event_order_id = -1;
+        wh->robots[i].last_event_item_id = -1;
         atomic_store(&wh->robots[i].abort_for_recovery, false);
     }
     wh->resources.cycle_robot_count = 0;
     wh->resources.cycle_item_count = 0;
     wh->resources.cycle_chain[0] = '\0';
+    atomic_store(&wh->resources.pathway_used, 0);
+    atomic_store(&wh->resources.packing_used, 0);
+    atomic_store(&wh->resources.pathway_waiters, 0);
+    atomic_store(&wh->resources.packing_waiters, 0);
     pthread_mutex_unlock(&wh->robot_mutex);
 
     atomic_store(&wh->resources.deadlock_detected, false);
@@ -1628,14 +2534,16 @@ WsStatus waresync_submit_multi_order(WsWarehouse *wh,
 
     int burst = (int)(120.0 + total_q * 35.0);
     if (burst < 120) burst = 120;
-    if (burst > 1600) burst = 1600;
+    if (burst > WS_MAX_BURST_MS) burst = WS_MAX_BURST_MS;
     order.burst_ms = burst;
     order.remaining_ms = burst;
 
     double sim_t = current_sim_time(wh);
     order.created_at_sec = sim_t;
+    order.arrival_sim_sec = sim_t;
     order.scheduled_arrival_sec = sim_t + scheduled_delay_sec;
     order.arrival_ms = waresync_now_ms();
+    order.waiting_item_id = -1;
 
     bool is_future = (scheduled_delay_sec > 1e-6);
     order.state = is_future ? WS_ORDER_SCHEDULED : WS_ORDER_PENDING;
@@ -2068,6 +2976,7 @@ WsStatus waresync_get_snapshot(WsWarehouse *wh, WsSnapshot *out_snap) {
     pthread_mutex_unlock(&wh->inventory_mutex);
 
     int held_total = 0;
+    WsLockAvailTable lock_tbl;
     pthread_mutex_lock(&wh->robot_mutex);
     out_snap->use_global_algo = wh->use_global_algo;
     out_snap->global_algo = wh->global_algo;
@@ -2075,6 +2984,12 @@ WsStatus waresync_get_snapshot(WsWarehouse *wh, WsSnapshot *out_snap) {
                                 ? wh->global_algo
                                 : (wh->robot_count > 0 ? wh->robots[0].algo : WS_ALGO_FCFS);
     snprintf(out_snap->cycle_chain, WS_MAX_CYCLE_TEXT, "%s", wh->resources.cycle_chain);
+    out_snap->pathway_capacity = wh->resources.pathway_capacity;
+    out_snap->packing_capacity = wh->resources.packing_capacity;
+    out_snap->pathway_used = atomic_load(&wh->resources.pathway_used);
+    out_snap->packing_used = atomic_load(&wh->resources.packing_used);
+    out_snap->pathway_waiters = atomic_load(&wh->resources.pathway_waiters);
+    out_snap->packing_waiters = atomic_load(&wh->resources.packing_waiters);
     out_snap->robot_count = wh->robot_count;
     if (wh->robot_count > 0) {
         out_snap->robots = (WsRobot *)calloc((size_t)wh->robot_count, sizeof(WsRobot));
@@ -2085,16 +3000,40 @@ WsStatus waresync_get_snapshot(WsWarehouse *wh, WsSnapshot *out_snap) {
     for (int i = 0; i < wh->robot_count; i++) {
         held_total += wh->robots[i].held_count;
     }
+
+    /* Copy parked WAITING orders (protected by robot_mutex) */
+    out_snap->waiting_order_count = wh->waiting_count;
+    if (wh->waiting_count > 0 && wh->waiting_orders) {
+        out_snap->waiting_orders = (WsOrder *)calloc((size_t)wh->waiting_count, sizeof(WsOrder));
+        if (out_snap->waiting_orders) {
+            memcpy(out_snap->waiting_orders, wh->waiting_orders,
+                   (size_t)wh->waiting_count * sizeof(WsOrder));
+            for (int wi = 0; wi < wh->waiting_count; wi++) {
+                int iid = out_snap->waiting_orders[wi].waiting_item_id;
+                if (iid >= 0 && iid < WS_MAX_ITEMS) {
+                    const WsItemLock *il = &wh->item_locks[iid];
+                    for (int k = 0; k < il->waiter_count; k++) {
+                        if (il->waiter_order_ids[k] == out_snap->waiting_orders[wi].id) {
+                            out_snap->waiting_orders[wi].wait_queue_pos = k + 1;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    build_lock_avail_table_locked(wh, out_snap->sim_time_sec, false, &lock_tbl);
     pthread_mutex_unlock(&wh->robot_mutex);
 
     out_snap->held_lock_count = held_total;
     out_snap->can_edit_deadlock_mode = (!wh->running || wh->paused || held_total == 0);
 
-    /* Ready Queue copy sorted in exact TRUE dispatch order */
+    /* Ready Queue copy sorted in exact TRUE lock-aware dispatch order */
     WsOrder *ready_buf = (WsOrder *)calloc(WS_DEFAULT_QUEUE_CAP, sizeof(WsOrder));
     if (ready_buf) {
-        int rc = ws_queue_snapshot_ordered(&wh->queue, out_snap->active_algo,
-                                           ready_buf, WS_DEFAULT_QUEUE_CAP);
+        int rc = ws_queue_snapshot_ordered_ex(&wh->queue, out_snap->active_algo,
+                                              out_snap->sim_time_sec, &lock_tbl,
+                                              ready_buf, WS_DEFAULT_QUEUE_CAP);
         out_snap->pending_queue_count = rc;
         out_snap->ready_count = rc;
         out_snap->ready_orders = ready_buf;
@@ -2162,18 +3101,21 @@ void waresync_free_snapshot(WsSnapshot *snap) {
     free(snap->items);
     free(snap->robots);
     free(snap->ready_orders);
+    free(snap->waiting_orders);
     free(snap->scheduled_orders);
     free(snap->orders);
     free(snap->trace_events);
     snap->items = NULL;
     snap->robots = NULL;
     snap->ready_orders = NULL;
+    snap->waiting_orders = NULL;
     snap->scheduled_orders = NULL;
     snap->orders = NULL;
     snap->trace_events = NULL;
     snap->item_count = 0;
     snap->robot_count = 0;
     snap->ready_count = 0;
+    snap->waiting_order_count = 0;
     snap->scheduled_order_count = 0;
     snap->order_count = 0;
     snap->trace_count = 0;

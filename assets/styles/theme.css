@@ -1042,3 +1042,311 @@ scale slider {
     color: @ws-muted;
     padding: 2px 8px;
 }
+
+/* ============================================================================
+ * Semaphore Badges, Waiting Queue, Turn/Aging Pills & Upgraded PCB Table
+ * ============================================================================ */
+
+.ws-badge-sem {
+    background: rgba(4, 152, 236, 0.14);
+    color: #7AD0FF;
+    border-color: rgba(91, 192, 255, 0.38);
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+}
+
+.ws-section-kicker-wait {
+    color: #FFD14D;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    margin-top: 4px;
+}
+
+.ws-col-count-wait {
+    background: rgba(255, 192, 16, 0.18);
+    color: #FFD14D;
+    border: 1px solid rgba(255, 192, 16, 0.36);
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.ws-queue-pos {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: @ws-muted;
+    min-width: 22px;
+}
+
+.ws-queue-turn {
+    border-left: 3px solid @ws-cyan;
+    background: #0A3044;
+}
+
+.ws-queue-esc {
+    border-left: 3px solid @ws-amber;
+    background: #1B2C33;
+}
+
+.ws-turn-pill {
+    background: rgba(4, 152, 236, 0.22);
+    color: #7AD0FF;
+    border: 1px solid rgba(91, 192, 255, 0.55);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+}
+
+.ws-esc-pill {
+    background: rgba(255, 192, 16, 0.20);
+    color: #FFD14D;
+    border: 1px solid rgba(255, 192, 16, 0.52);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+}
+
+.ws-prio-pill-aged {
+    background: rgba(4, 152, 236, 0.20);
+    color: #7AD0FF;
+    border: 1px solid rgba(91, 192, 255, 0.48);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 11px;
+    font-weight: 800;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+}
+
+/* WAITING (Mutex Signal Queue) Cards */
+.ws-wait-card {
+    background: #14262E;
+    border: 1px solid rgba(255, 192, 16, 0.40);
+    border-left: 3px solid @ws-amber;
+    border-radius: 10px;
+    padding: 9px 11px;
+}
+
+.ws-wait-pos {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 11px;
+    font-weight: 800;
+    color: #FFD14D;
+    min-width: 22px;
+}
+
+.ws-wait-time {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: #FFD14D;
+}
+
+.ws-chip-sem {
+    background: rgba(4, 152, 236, 0.16);
+    color: #7AD0FF;
+    border: 1px solid rgba(91, 192, 255, 0.42);
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+}
+
+/* Active Robot Embedded Mini PCB Card */
+.ws-pcb-card {
+    background: rgba(0, 21, 31, 0.72);
+    border: 1px solid rgba(4, 152, 236, 0.28);
+    border-radius: 8px;
+    padding: 7px 10px;
+}
+
+.ws-pcb-mini-text {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: #C5E8FF;
+}
+
+.ws-pcb-q-lbl {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 10px;
+    font-weight: 600;
+    color: @ws-muted;
+}
+
+/* 5-State OS Process Lifecycle Bar */
+.ws-pcb-page {
+    padding: 6px 10px;
+}
+
+.ws-lifecycle-bar {
+    background: #061D27;
+    border: 1px solid @ws-border;
+    border-radius: 8px;
+    padding: 6px 12px;
+}
+
+.ws-lifecycle-arrow {
+    color: @ws-muted;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+/* PCB State Pill Badges */
+.ws-pbadge {
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+}
+
+.ws-pbadge-new {
+    background: rgba(143, 166, 176, 0.16);
+    color: #C1D1D7;
+    border: 1px solid rgba(143, 166, 176, 0.35);
+}
+
+.ws-pbadge-ready {
+    background: rgba(4, 152, 236, 0.18);
+    color: #7AD0FF;
+    border: 1px solid rgba(91, 192, 255, 0.45);
+}
+
+.ws-pbadge-run {
+    background: rgba(0, 237, 100, 0.18);
+    color: @ws-accent;
+    border: 1px solid rgba(0, 237, 100, 0.50);
+}
+
+.ws-pbadge-wait {
+    background: rgba(255, 192, 16, 0.20);
+    color: #FFD14D;
+    border: 1px solid rgba(255, 192, 16, 0.50);
+}
+
+.ws-pbadge-term {
+    background: rgba(143, 166, 176, 0.10);
+    color: @ws-muted;
+    border: 1px solid rgba(143, 166, 176, 0.22);
+}
+
+/* Structured PCB Table Rows */
+.ws-pcb-table-hdr {
+    background: #061D27;
+    border-bottom: 1px solid @ws-border-strong;
+    padding: 5px 10px;
+    border-radius: 6px;
+}
+
+.ws-pcb-col-hdr {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: @ws-muted;
+}
+
+.ws-pcb-row {
+    background: #06212C;
+    border: 1px solid rgba(30, 63, 78, 0.55);
+    border-radius: 6px;
+    padding: 4px 10px;
+}
+
+.ws-pcb-row-run {
+    background: rgba(0, 237, 100, 0.08);
+    border-color: rgba(0, 237, 100, 0.40);
+}
+
+.ws-pcb-row-wait {
+    background: rgba(255, 192, 16, 0.08);
+    border-color: rgba(255, 192, 16, 0.40);
+}
+
+.ws-pcb-cell,
+.ws-pcb-cell-strong,
+.ws-pcb-cell-cyan,
+.ws-pcb-cell-green,
+.ws-pcb-cell-amber,
+.ws-pcb-cell-muted {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 11px;
+}
+
+.ws-pcb-cell { color: @ws-secondary; }
+.ws-pcb-cell-strong { color: @ws-text; font-weight: 800; }
+.ws-pcb-cell-cyan { color: #7AD0FF; font-weight: 700; }
+.ws-pcb-cell-green { color: @ws-accent; font-weight: 700; }
+.ws-pcb-cell-amber { color: #FFD14D; font-weight: 700; }
+.ws-pcb-cell-muted { color: @ws-muted; }
+
+.ws-trace-signal {
+    color: #5BC8FF;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+}
+
+/* ============================================================================
+ * Full-Screen Live Warehouse Floor Presentation
+ * ============================================================================ */
+
+.ws-btn-fullscreen {
+    background: rgba(0, 237, 100, 0.14);
+    color: @ws-accent;
+    border: 1px solid rgba(0, 237, 100, 0.48);
+    border-radius: 7px;
+    padding: 4px 12px;
+    font-size: 12px;
+    font-weight: 800;
+    min-height: 30px;
+}
+
+.ws-btn-fullscreen:hover {
+    background: rgba(0, 237, 100, 0.25);
+    border-color: @ws-accent;
+}
+
+.ws-btn-fullscreen-active {
+    background: @ws-accent;
+    color: #001E2B;
+    border: 1px solid @ws-accent;
+}
+
+.ws-btn-fullscreen-active:hover {
+    background: @ws-accent-hover;
+}
+
+.ws-fs-host {
+    background: #00121B;
+    padding: 10px 14px;
+}
+
+.ws-fs-hud {
+    background: #061D27;
+    border: 1px solid @ws-border-strong;
+    border-radius: 10px;
+    padding: 10px 18px;
+}
+
+.ws-fs-hud-text {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 14px;
+    font-weight: 700;
+    color: @ws-text;
+}
+
+.ws-fs-hud-hint {
+    font-size: 12px;
+    font-weight: 600;
+    color: @ws-muted;
+}

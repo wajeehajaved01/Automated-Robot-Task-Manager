@@ -181,7 +181,23 @@ static void test_prevention_on_50_inverted_orders(void) {
         assert(waresync_submit_multi_order(wh, lines, 2, 5, 0.0, NULL) == WS_OK);
     }
 
-    wait_until_finished(wh, 50, 20000);
+    /* Continuously verify EVERY robot holds AT MOST 1 box lock at a time! */
+    int elapsed = 0;
+    while (elapsed < 20000) {
+        WsSnapshot s;
+        assert(waresync_get_snapshot(wh, &s) == WS_OK);
+        for (int r = 0; r < s.robot_count; r++) {
+            assert(s.robots[r].held_count <= 1);
+        }
+        int done = s.metrics.orders_completed +
+                   s.metrics.orders_failed_stock +
+                   s.metrics.orders_failed_deadlock;
+        int q = s.pending_queue_count + s.waiting_order_count + s.scheduled_count;
+        waresync_free_snapshot(&s);
+        if (done >= 50 && q == 0) break;
+        sleep_ms(10);
+        elapsed += 10;
+    }
 
     WsSnapshot snap;
     assert(waresync_get_snapshot(wh, &snap) == WS_OK);
@@ -636,6 +652,108 @@ static void test_pcb_context_switch_lifecycle(void) {
     printf("  PASS\n");
 }
 
+/* 11. Non-Blocking Defer -> WAITING Queue -> Lock Unlock Signal & Turn Token */
+static void test_nonblocking_defer_and_semaphores(void) {
+    printf("[TEST 11] Non-Blocking Defer (WAITING), Mutex Signal, Turn Token & Semaphores...\n");
+    WsSchedAlgo algos[3] = { WS_ALGO_FCFS, WS_ALGO_FCFS, WS_ALGO_FCFS };
+    /* Pathway cap=2, Packing cap=1 with 3 robots so counting semaphores truly bound access! */
+    WsWarehouse *wh = waresync_create("DeferSemWH", 3, algos, 2, 1);
+    assert(wh != NULL);
+    assert(waresync_admin_add_item(wh, "Rice", "kg", 60.0, 5.0) == WS_OK);
+    assert(waresync_admin_add_item(wh, "Oil", "L", 60.0, 5.0) == WS_OK);
+    assert(waresync_admin_add_item(wh, "Salt", "kg", 60.0, 5.0) == WS_OK);
+    assert(waresync_set_deadlock_prevention(wh, true) == WS_OK);
+    assert(waresync_set_sim_speed(wh, 4.0) == WS_OK);
+    assert(waresync_start(wh) == WS_OK);
+
+    /* Submit two orders contending on Rice plus two uncontended orders (Oil & Salt).
+     * Robot 2 must NOT sit idle on Rice when Oil/Salt orders are ready! */
+    assert(waresync_submit_order(wh, "Rice", 6.0, 5, NULL) == WS_OK);
+    assert(waresync_submit_order(wh, "Rice", 2.0, 5, NULL) == WS_OK);
+    assert(waresync_submit_order(wh, "Oil", 2.0, 5, NULL) == WS_OK);
+    assert(waresync_submit_order(wh, "Salt", 2.0, 5, NULL) == WS_OK);
+
+    /* While running, verify pathway/packing semaphore counts never exceed capacity */
+    int elapsed = 0;
+    while (elapsed < 12000) {
+        WsSnapshot s;
+        assert(waresync_get_snapshot(wh, &s) == WS_OK);
+        assert(s.pathway_used <= 2);
+        assert(s.packing_used <= 1);
+        int done = s.metrics.orders_completed + s.metrics.orders_failed_stock;
+        int q = s.pending_queue_count + s.waiting_order_count + s.scheduled_count;
+        waresync_free_snapshot(&s);
+        if (done >= 4 && q == 0) break;
+        sleep_ms(20);
+        elapsed += 20;
+    }
+
+    WsSnapshot snap;
+    assert(waresync_get_snapshot(wh, &snap) == WS_OK);
+    assert(snap.metrics.orders_completed == 4);
+    assert(snap.waiting_order_count == 0);
+    assert(snap.pathway_used == 0 && snap.packing_used == 0);
+    assert(fabs(snap.items[0].total_qty - 52.0) < 1e-4);
+    assert(fabs(snap.items[1].total_qty - 58.0) < 1e-4);
+    assert(fabs(snap.items[2].total_qty - 58.0) < 1e-4);
+    assert(fabs(snap.items[0].reserved_qty) < 1e-6);
+    waresync_free_snapshot(&snap);
+
+    assert(waresync_stop(wh) == WS_OK);
+    waresync_destroy(wh);
+    printf("  PASS\n");
+}
+
+/* 12. Pause-Safe Sim-Time Aging + RR Reservation Preservation */
+static void test_sim_aging_and_rr_reservation_atomicity(void) {
+    printf("[TEST 12] Sim-Time Aging (pause freeze) & RR Reservation Atomicity...\n");
+    WsSchedAlgo algos[2] = { WS_ALGO_PRIORITY, WS_ALGO_PRIORITY };
+    WsWarehouse *wh = waresync_create("AgingWH", 2, algos, 2, 2);
+    assert(wh != NULL);
+    assert(waresync_admin_add_item(wh, "Wheat", "kg", 20.0, 5.0) == WS_OK);
+    assert(waresync_start(wh) == WS_OK);
+    assert(waresync_pause(wh) == WS_OK);
+
+    int oid = -1;
+    assert(waresync_submit_order(wh, "Wheat", 2.0, 2, &oid) == WS_OK);
+    sleep_ms(500); /* Wait half a second while PAUSED -> aging MUST NOT boost! */
+    WsSnapshot snap;
+    assert(waresync_get_snapshot(wh, &snap) == WS_OK);
+    assert(snap.ready_count == 1);
+    assert(snap.ready_orders[0].aging_boost == 0);
+    assert(snap.ready_orders[0].priority == 2);
+    waresync_free_snapshot(&snap);
+
+    assert(waresync_stop(wh) == WS_OK);
+    waresync_destroy(wh);
+
+    /* Now verify RR keeps remaining reserved_qty across preemption so a late competing
+     * order cannot steal the remaining stock mid-order and cause partial deduction! */
+    WsSchedAlgo rr_algos[2] = { WS_ALGO_RR, WS_ALGO_RR };
+    wh = waresync_create("RRAtomWH", 2, rr_algos, 2, 2);
+    assert(wh != NULL);
+    assert(waresync_admin_add_item(wh, "Diesel", "L", 10.0, 2.0) == WS_OK);
+    assert(waresync_set_sim_speed(wh, 2.0) == WS_OK);
+    assert(waresync_start(wh) == WS_OK);
+
+    /* Submit two orders totaling 14 L against 10 L stock:
+     * Exactly ONE must succeed (7 L or 7 L -> 3 L left), the other must fail cleanly! */
+    assert(waresync_submit_order(wh, "Diesel", 7.0, 5, NULL) == WS_OK);
+    assert(waresync_submit_order(wh, "Diesel", 7.0, 5, NULL) == WS_OK);
+    wait_until_finished(wh, 2, 10000);
+
+    assert(waresync_get_snapshot(wh, &snap) == WS_OK);
+    assert(snap.metrics.orders_completed == 1);
+    assert(snap.metrics.orders_failed_stock == 1);
+    assert(fabs(snap.items[0].total_qty - 3.0) < 1e-4);
+    assert(fabs(snap.items[0].reserved_qty) < 1e-6);
+    waresync_free_snapshot(&snap);
+
+    assert(waresync_stop(wh) == WS_OK);
+    waresync_destroy(wh);
+    printf("  PASS\n");
+}
+
 int main(void) {
     test_inventory_guard_and_save_load();
     test_mutex_oversell_protection();
@@ -647,6 +765,8 @@ int main(void) {
     test_file_persistence_and_hash_dsa();
     test_per_warehouse_activity_logs();
     test_pcb_context_switch_lifecycle();
-    printf("\nALL 10 WARESYNC OS, CONCURRENCY, PCB, DSA & PERSISTENCE TESTS PASSED!\n");
+    test_nonblocking_defer_and_semaphores();
+    test_sim_aging_and_rr_reservation_atomicity();
+    printf("\nALL 12 WARESYNC OS, CONCURRENCY, PCB, DSA & PERSISTENCE TESTS PASSED!\n");
     return 0;
 }
