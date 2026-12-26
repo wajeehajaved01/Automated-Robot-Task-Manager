@@ -754,9 +754,6 @@ static void draw_robot_body(cairo_t *cr,
 }
 
 static void draw_shelves(cairo_t *cr, const WsWarehouseCanvas *c, const WsLayout *L) {
-    draw_txt(cr, "SHELF BAY  (Per-Item Mutex Locks & Turn Tokens)", L->shelf_x, 22.0,
-             10.0, TRUE, 0.76, 0.84, 0.87, 0.90);
-
     if (c->shelf_count == 0) {
         round_rect(cr, L->shelf_x, L->shelf_y, L->shelf_w, L->shelf_h, 8.0);
         cairo_set_source_rgba(cr, 0.04, 0.14, 0.19, 0.6);

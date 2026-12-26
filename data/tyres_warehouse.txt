@@ -3,10 +3,99 @@ tyres Warehouse
 FCFS FCFS
 # WARESYNC_META prevent_deadlock=1 global_algo=FCFS use_global=1 rr_quantum_ms=250
 # ITEM_META bike tyre|qty|10.00
-bike tyre 39.00
+bike tyre 0.00
 # ITEM_META car tyre|qty|10.00
-car tyre 21.00
+car tyre 2.00
 # ITEM_META truck tyre|qty|10.00
-truck tyre 190.00
+truck tyre 7.00
 # LOG 1|0.00|SIM_STATE|Simulation started (2 robots, Deadlock Prevention ON)
+# LOG 2|0.00|FILE_SYNC|Auto-saved 'C:\Users\FAHAD\Desktop\__sem5\OS lab\__Final project\PROJECT_FOLDER\Automated Robot Task Manager\data\tyres_warehouse.txt' (reset, #10)
 # LOG 3|0.00|SIM_STATE|Simulation RESET to t=0.00s (paused)
+# LOG 4|0.00|ORDER_CREATED|O#1 scheduled for t=0.30s (bike tyre x3.0, car tyre x1.0, prio=8)
+# LOG 5|0.00|ORDER_CREATED|O#2 scheduled for t=0.30s (car tyre x1.0, bike tyre x3.0, prio=8)
+# LOG 6|0.00|ORDER_CREATED|O#3 scheduled for t=2.50s (car tyre x1.0, truck tyre x3.0, prio=9)
+# LOG 7|0.00|ORDER_CREATED|O#4 scheduled for t=2.50s (truck tyre x3.0, car tyre x1.0, prio=9)
+# LOG 8|0.00|ORDER_CREATED|O#5 scheduled for t=2.50s (truck tyre x15.0, prio=9)
+# LOG 9|0.00|ORDER_CREATED|O#6 scheduled for t=3.50s (bike tyre x17.0, prio=5)
+# LOG 10|0.00|ORDER_CREATED|O#7 scheduled for t=5.10s (bike tyre x18.0, prio=8)
+# LOG 11|0.00|ORDER_CREATED|O#8 scheduled for t=6.45s (truck tyre x4.0, bike tyre x1.0, prio=1)
+# LOG 12|0.00|ORDER_CREATED|O#9 scheduled for t=6.80s (bike tyre x5.0, truck tyre x3.0, prio=6)
+# LOG 13|0.00|ORDER_CREATED|O#10 scheduled for t=6.80s (car tyre x4.0, prio=5)
+# LOG 14|0.00|ORDER_CREATED|Generated 10 contention-aware orders (3 stock contention, 2 inverted pairs)
+# LOG 15|0.00|SIM_STATE|Simulation RESUMED at t=0.00s
+# LOG 16|0.30|ORDER_ARRIVED|O#1 arrived at t=0.30s -> Ready Queue (bike tyre x3.0, car tyre x1.0)
+# LOG 17|0.30|ORDER_ARRIVED|O#2 arrived at t=0.30s -> Ready Queue (car tyre x1.0, bike tyre x3.0)
+# LOG 18|0.30|DISPATCH|R2 dispatched O#1 [bike tyre x3.0, car tyre x1.0] (algo=FCFS, prio=8)
+# LOG 19|0.30|DISPATCH|R1 dispatched O#2 [car tyre x1.0, bike tyre x3.0] (algo=FCFS, prio=8)
+# LOG 20|0.30|MUTEX_ACQUIRE|R2 locked box 'bike tyre' (O#1, 1-lock max)
+# LOG 21|0.30|MUTEX_ACQUIRE|R1 locked box 'car tyre' (O#2, 1-lock max)
+# LOG 22|0.70|MUTEX_RELEASE|R1 released box lock on 'car tyre' (O#2)
+# LOG 23|0.71|ORDER_PARKED|R1 deferred O#2 -> WAITING['bike tyre' #1] (defer=1); switching to next READY order
+# LOG 24|0.71|PCB_SAVE|PID=2 parked (MUTEX_DEFER, state=WAITING, L1:U0/3 rem=3, CS=1)
+# LOG 25|1.30|MUTEX_RELEASE|R2 released box lock on 'bike tyre' (O#1)
+# LOG 26|1.31|MUTEX_SIGNAL|R2 signaled 'bike tyre' unlock -> woke O#2 (WAITING -> READY, turn granted)
+# LOG 27|1.31|MUTEX_ACQUIRE|R2 locked box 'car tyre' (O#1, 1-lock max)
+# LOG 28|1.32|PCB_RESTORE|PID=2 restored on R1 (PC=L1:U0, CS=1, cpu=401ms, turn-token)
+# LOG 29|1.32|DISPATCH|R1 dispatched O#2 [car tyre x1.0, bike tyre x3.0] (algo=FCFS, prio=8, TURN)
+# LOG 30|1.32|MUTEX_ACQUIRE|R1 locked box 'bike tyre' (O#2, 1-lock max)
+# LOG 31|1.64|MUTEX_RELEASE|R2 released box lock on 'car tyre' (O#1)
+# LOG 32|1.93|ORDER_COMPLETED|R2 completed O#1 [bike tyre x3.0, car tyre x1.0] at t=1.93s
+# LOG 33|1.93|FILE_SYNC|Auto-saved 'C:\Users\FAHAD\Desktop\__sem5\OS lab\__Final project\PROJECT_FOLDER\Automated Robot Task Manager\data\tyres_warehouse.txt' (order_completed, #11)
+# LOG 34|2.51|ORDER_ARRIVED|O#3 arrived at t=2.51s -> Ready Queue (car tyre x1.0, truck tyre x3.0)
+# LOG 35|2.51|ORDER_ARRIVED|O#4 arrived at t=2.51s -> Ready Queue (truck tyre x3.0, car tyre x1.0)
+# LOG 36|2.51|ORDER_ARRIVED|O#5 arrived at t=2.51s -> Ready Queue (truck tyre x15.0)
+# LOG 37|2.51|DISPATCH|R2 dispatched O#3 [car tyre x1.0, truck tyre x3.0] (algo=FCFS, prio=9)
+# LOG 38|2.51|MUTEX_ACQUIRE|R2 locked box 'car tyre' (O#3, 1-lock max)
+# LOG 39|2.52|MUTEX_RELEASE|R1 released box lock on 'bike tyre' (O#2)
+# LOG 40|2.82|ORDER_COMPLETED|R1 completed O#2 [car tyre x1.0, bike tyre x3.0] at t=2.82s
+# LOG 41|2.82|FILE_SYNC|Auto-saved 'C:\Users\FAHAD\Desktop\__sem5\OS lab\__Final project\PROJECT_FOLDER\Automated Robot Task Manager\data\tyres_warehouse.txt' (order_completed, #12)
+# LOG 42|2.82|DISPATCH|R1 dispatched O#4 [truck tyre x3.0, car tyre x1.0] (algo=FCFS, prio=9)
+# LOG 43|2.82|MUTEX_ACQUIRE|R1 locked box 'truck tyre' (O#4, 1-lock max)
+# LOG 44|2.84|MUTEX_RELEASE|R2 released box lock on 'car tyre' (O#3)
+# LOG 45|2.85|ORDER_PARKED|R2 deferred O#3 -> WAITING['truck tyre' #1] (defer=1); switching to next READY order
+# LOG 46|2.85|PCB_SAVE|PID=3 parked (MUTEX_DEFER, state=WAITING, L1:U0/3 rem=3, CS=1)
+# LOG 47|3.50|ORDER_ARRIVED|O#6 arrived at t=3.50s -> Ready Queue (bike tyre x17.0)
+# LOG 48|3.51|DISPATCH|R2 dispatched O#6 [bike tyre x17.0] (algo=FCFS, prio=5)
+# LOG 49|3.51|MUTEX_ACQUIRE|R2 locked box 'bike tyre' (O#6, 1-lock max)
+# LOG 50|4.03|MUTEX_RELEASE|R1 released box lock on 'truck tyre' (O#4)
+# LOG 51|4.03|MUTEX_SIGNAL|R1 signaled 'truck tyre' unlock -> woke O#3 (WAITING -> READY, turn granted)
+# LOG 52|4.03|MUTEX_ACQUIRE|R1 locked box 'car tyre' (O#4, 1-lock max)
+# LOG 53|4.43|MUTEX_RELEASE|R1 released box lock on 'car tyre' (O#4)
+# LOG 54|4.71|ORDER_COMPLETED|R1 completed O#4 [truck tyre x3.0, car tyre x1.0] at t=4.71s
+# LOG 55|4.72|FILE_SYNC|Auto-saved 'C:\Users\FAHAD\Desktop\__sem5\OS lab\__Final project\PROJECT_FOLDER\Automated Robot Task Manager\data\tyres_warehouse.txt' (order_completed, #13)
+# LOG 56|4.72|PCB_RESTORE|PID=3 restored on R1 (PC=L1:U0, CS=1, cpu=336ms, turn-token)
+# LOG 57|4.72|DISPATCH|R1 dispatched O#3 [car tyre x1.0, truck tyre x3.0] (algo=FCFS, prio=10, TURN)
+# LOG 58|4.72|MUTEX_ACQUIRE|R1 locked box 'truck tyre' (O#3, 1-lock max)
+# LOG 59|5.10|ORDER_ARRIVED|O#7 arrived at t=5.10s -> Ready Queue (bike tyre x18.0)
+# LOG 60|5.91|MUTEX_RELEASE|R1 released box lock on 'truck tyre' (O#3)
+# LOG 61|6.20|ORDER_COMPLETED|R1 completed O#3 [car tyre x1.0, truck tyre x3.0] at t=6.20s
+# LOG 62|6.20|FILE_SYNC|Auto-saved 'C:\Users\FAHAD\Desktop\__sem5\OS lab\__Final project\PROJECT_FOLDER\Automated Robot Task Manager\data\tyres_warehouse.txt' (order_completed, #14)
+# LOG 63|6.20|DISPATCH|R1 dispatched O#5 [truck tyre x15.0] (algo=FCFS, prio=10)
+# LOG 64|6.20|MUTEX_ACQUIRE|R1 locked box 'truck tyre' (O#5, 1-lock max)
+# LOG 65|6.45|ORDER_ARRIVED|O#8 arrived at t=6.45s -> Ready Queue (truck tyre x4.0, bike tyre x1.0)
+# LOG 66|6.81|ORDER_ARRIVED|O#9 arrived at t=6.81s -> Ready Queue (bike tyre x5.0, truck tyre x3.0)
+# LOG 67|6.81|ORDER_ARRIVED|O#10 arrived at t=6.81s -> Ready Queue (car tyre x4.0)
+# LOG 68|9.17|MUTEX_RELEASE|R2 released box lock on 'bike tyre' (O#6)
+# LOG 69|9.45|ORDER_COMPLETED|R2 completed O#6 [bike tyre x17.0] at t=9.45s
+# LOG 70|9.46|FILE_SYNC|Auto-saved 'C:\Users\FAHAD\Desktop\__sem5\OS lab\__Final project\PROJECT_FOLDER\Automated Robot Task Manager\data\tyres_warehouse.txt' (order_completed, #15)
+# LOG 71|9.46|DISPATCH|R2 dispatched O#7 [bike tyre x18.0] (algo=FCFS, prio=10)
+# LOG 72|9.46|STOCK_SHORTAGE|O#7 shortage on 'bike tyre': need 18.00 qty, avail 5.00 qty (atomic upfront reserve, 0 box lock needed) (all-or-nothing, 0 partial deduction)
+# LOG 73|9.49|DISPATCH|R2 dispatched O#9 [bike tyre x5.0, truck tyre x3.0] (algo=FCFS, prio=7)
+# LOG 74|9.49|MUTEX_ACQUIRE|R2 locked box 'bike tyre' (O#9, 1-lock max)
+# LOG 75|11.20|MUTEX_RELEASE|R2 released box lock on 'bike tyre' (O#9)
+# LOG 76|11.20|ORDER_PARKED|R2 deferred O#9 -> WAITING['truck tyre' #1] (defer=1); switching to next READY order
+# LOG 77|11.20|PCB_SAVE|PID=9 parked (MUTEX_DEFER, state=WAITING, L1:U0/3 rem=3, CS=1)
+# LOG 78|11.20|DISPATCH|R2 dispatched O#10 [car tyre x4.0] (algo=FCFS, prio=7)
+# LOG 79|11.20|STOCK_SHORTAGE|O#10 shortage on 'car tyre': need 4.00 qty, avail 2.00 qty (atomic upfront reserve, 0 box lock needed) (all-or-nothing, 0 partial deduction)
+# LOG 80|12.21|MUTEX_RELEASE|R1 released box lock on 'truck tyre' (O#5)
+# LOG 81|12.21|MUTEX_SIGNAL|R1 signaled 'truck tyre' unlock -> woke O#9 (WAITING -> READY, turn granted)
+# LOG 82|12.21|PCB_RESTORE|PID=9 restored on R2 (PC=L1:U0, CS=1, cpu=1689ms, turn-token)
+# LOG 83|12.21|DISPATCH|R2 dispatched O#9 [bike tyre x5.0, truck tyre x3.0] (algo=FCFS, prio=7, TURN)
+# LOG 84|12.21|MUTEX_ACQUIRE|R2 locked box 'truck tyre' (O#9, 1-lock max)
+# LOG 85|12.49|ORDER_COMPLETED|R1 completed O#5 [truck tyre x15.0] at t=12.49s
+# LOG 86|12.49|FILE_SYNC|Auto-saved 'C:\Users\FAHAD\Desktop\__sem5\OS lab\__Final project\PROJECT_FOLDER\Automated Robot Task Manager\data\tyres_warehouse.txt' (order_completed, #16)
+# LOG 87|13.21|MUTEX_RELEASE|R2 released box lock on 'truck tyre' (O#9)
+# LOG 88|13.21|DISPATCH|R1 dispatched O#8 [truck tyre x4.0, bike tyre x1.0] (algo=FCFS, prio=4)
+# LOG 89|13.21|STOCK_SHORTAGE|O#8 shortage on 'bike tyre': need 1.00 qty, avail 0.00 qty (atomic upfront reserve, 0 box lock needed) (all-or-nothing, 0 partial deduction)
+# LOG 90|13.49|ORDER_COMPLETED|R2 completed O#9 [bike tyre x5.0, truck tyre x3.0] at t=13.49s
+# LOG 91|13.49|FILE_SYNC|Auto-saved 'C:\Users\FAHAD\Desktop\__sem5\OS lab\__Final project\PROJECT_FOLDER\Automated Robot Task Manager\data\tyres_warehouse.txt' (order_completed, #17)
