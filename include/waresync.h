@@ -29,6 +29,8 @@ extern "C" {
 #define WS_MAX_ITEMS            64
 #define WS_MAX_ROBOTS_TRACKED   32
 #define WS_MAX_SHELF_LOCKS      16
+#define WS_MIN_RESOURCE_CAP     2
+#define WS_MAX_RESOURCE_CAP     16
 #define WS_MAX_TRACE_LOG        512     /* Must remain power of 2 for O(1) bitmask wrap */
 #define WS_TRACE_LOG_MASK       (WS_MAX_TRACE_LOG - 1)
 #define WS_MAX_CYCLE_TEXT       256
@@ -529,6 +531,7 @@ double waresync_get_sim_time(WsWarehouse *wh);
 double waresync_effective_pick_rate(const WsRobot *robot, double sim_speed_multiplier);
 bool waresync_has_held_locks(WsWarehouse *wh);
 WsStatus waresync_set_robot_count(WsWarehouse *wh, int robot_count);
+WsStatus waresync_set_resource_caps(WsWarehouse *wh, int pathway_cap, int packing_cap);
 
 /* ============================================================================
  * 4. Simulation Lifecycle, Orders, Generator, IPC & Deadlock Recovery

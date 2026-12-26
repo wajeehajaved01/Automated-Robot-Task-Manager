@@ -111,6 +111,8 @@ typedef struct {
     GtkWidget *name_entry;
     GtkWidget *path_preview;
     GtkWidget *robot_count;
+    GtkWidget *pathway_cap;
+    GtkWidget *packing_cap;
     GtkWidget *algo_dropdown;
     GtkWidget *radio_prevent_on;
     GtkWidget *radio_prevent_off;
@@ -137,6 +139,8 @@ static void on_create_confirmed(GtkButton *button, gpointer user_data)
     WsCreateDialog *req = user_data;
     const gchar *name = gtk_editable_get_text(GTK_EDITABLE(req->name_entry));
     int robot_count = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(req->robot_count));
+    int pathway_cap = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(req->pathway_cap));
+    int packing_cap = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(req->packing_cap));
     WsSchedAlgo algo = (WsSchedAlgo)gtk_drop_down_get_selected(GTK_DROP_DOWN(req->algo_dropdown));
     gboolean prevent_on = gtk_check_button_get_active(GTK_CHECK_BUTTON(req->radio_prevent_on));
     gboolean add_starter = gtk_check_button_get_active(GTK_CHECK_BUTTON(req->starter_check));
@@ -159,7 +163,7 @@ static void on_create_confirmed(GtkButton *button, gpointer user_data)
     for (int i = 0; i < robot_count; ++i) {
         algorithms[i] = algo;
     }
-    WsWarehouse *warehouse = waresync_create(name, robot_count, algorithms, 2, 2);
+    WsWarehouse *warehouse = waresync_create(name, robot_count, algorithms, pathway_cap, packing_cap);
     g_free(algorithms);
     if (warehouse == NULL) {
         show_notice(req->app, "Warehouse creation failed",
@@ -212,6 +216,8 @@ static void open_create_dialog(WsApp *app)
     GtkWidget *content = gtk_box_new(GTK_ORIENTATION_VERTICAL, 10);
     GtkWidget *name = gtk_entry_new();
     GtkWidget *robots = gtk_spin_button_new_with_range(1, WS_MAX_ROBOTS_TRACKED, 1);
+    GtkWidget *pathway_spin = gtk_spin_button_new_with_range(WS_MIN_RESOURCE_CAP, WS_MAX_RESOURCE_CAP, 1);
+    GtkWidget *packing_spin = gtk_spin_button_new_with_range(WS_MIN_RESOURCE_CAP, WS_MAX_RESOURCE_CAP, 1);
     static const gchar *const algos[] = { "FCFS", "SJF", "PRIORITY", "RR", NULL };
     GtkStringList *algo_list = gtk_string_list_new(algos);
     GtkWidget *algo_dd = gtk_drop_down_new(G_LIST_MODEL(algo_list), NULL); /* transfers ownership */
@@ -238,6 +244,8 @@ static void open_create_dialog(WsApp *app)
     req->window = dialog;
     req->name_entry = name;
     req->robot_count = robots;
+    req->pathway_cap = pathway_spin;
+    req->packing_cap = packing_spin;
     req->algo_dropdown = algo_dd;
     req->radio_prevent_on = r_on;
     req->radio_prevent_off = r_off;
@@ -254,6 +262,8 @@ static void open_create_dialog(WsApp *app)
     gtk_entry_set_placeholder_text(GTK_ENTRY(name), "Warehouse name (e.g. Lahore Hub)");
     gtk_editable_set_text(GTK_EDITABLE(name), "Central Warehouse");
     gtk_spin_button_set_value(GTK_SPIN_BUTTON(robots), 4);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(pathway_spin), 2);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(packing_spin), 2);
     gtk_drop_down_set_selected(GTK_DROP_DOWN(algo_dd), 0);
 
     GtkWidget *lbl_title = gtk_label_new("Create New Warehouse");
@@ -281,6 +291,19 @@ static void open_create_dialog(WsApp *app)
     gtk_box_append(GTK_BOX(row), rb);
     gtk_box_append(GTK_BOX(row), ab);
     gtk_box_append(GTK_BOX(content), row);
+
+    GtkWidget *sem_row = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+    GtkWidget *pwb = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    gtk_widget_set_hexpand(pwb, TRUE);
+    gtk_box_append(GTK_BOX(pwb), gtk_label_new("Pathway Slots (sem_t) [2-16]"));
+    gtk_box_append(GTK_BOX(pwb), pathway_spin);
+    GtkWidget *pkb = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    gtk_widget_set_hexpand(pkb, TRUE);
+    gtk_box_append(GTK_BOX(pkb), gtk_label_new("Packing Bays (sem_t) [2-16]"));
+    gtk_box_append(GTK_BOX(pkb), packing_spin);
+    gtk_box_append(GTK_BOX(sem_row), pwb);
+    gtk_box_append(GTK_BOX(sem_row), pkb);
+    gtk_box_append(GTK_BOX(content), sem_row);
 
     GtkWidget *dl_lbl = gtk_label_new("DEADLOCK PREVENTION");
     gtk_label_set_xalign(GTK_LABEL(dl_lbl), 0.0);

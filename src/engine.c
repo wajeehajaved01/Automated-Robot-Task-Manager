@@ -2325,6 +2325,58 @@ WsStatus waresync_set_deadlock_prevention_strict(WsWarehouse *wh, bool enable) {
     return waresync_set_deadlock_prevention(wh, enable);
 }
 
+WsStatus waresync_set_resource_caps(WsWarehouse *wh, int pathway_cap, int packing_cap) {
+    if (!wh) return WS_ERR_INVALID_ARG;
+    if (pathway_cap < WS_MIN_RESOURCE_CAP || pathway_cap > WS_MAX_RESOURCE_CAP ||
+        packing_cap < WS_MIN_RESOURCE_CAP || packing_cap > WS_MAX_RESOURCE_CAP) {
+        return WS_ERR_INVALID_ARG;
+    }
+
+    pthread_mutex_lock(&wh->sim_mutex);
+    bool active_run = wh->running && !wh->paused;
+    pthread_mutex_unlock(&wh->sim_mutex);
+
+    if (active_run ||
+        atomic_load(&wh->resources.pathway_used) > 0 ||
+        atomic_load(&wh->resources.packing_used) > 0) {
+        return WS_ERR_CONFIG_LOCKED;
+    }
+
+    pthread_mutex_lock(&wh->robot_mutex);
+    if (atomic_load(&wh->resources.pathway_used) > 0 ||
+        atomic_load(&wh->resources.packing_used) > 0) {
+        pthread_mutex_unlock(&wh->robot_mutex);
+        return WS_ERR_CONFIG_LOCKED;
+    }
+
+    if (wh->resources.pathway_capacity != pathway_cap) {
+        sem_destroy(&wh->resources.pathway_slots);
+        if (sem_init(&wh->resources.pathway_slots, 0, (unsigned int)pathway_cap) != 0) {
+            sem_init(&wh->resources.pathway_slots, 0, (unsigned int)wh->resources.pathway_capacity);
+            pthread_mutex_unlock(&wh->robot_mutex);
+            return WS_ERR_NOMEM;
+        }
+        wh->resources.pathway_capacity = pathway_cap;
+    }
+
+    if (wh->resources.packing_capacity != packing_cap) {
+        sem_destroy(&wh->resources.packing_slots);
+        if (sem_init(&wh->resources.packing_slots, 0, (unsigned int)packing_cap) != 0) {
+            sem_init(&wh->resources.packing_slots, 0, (unsigned int)wh->resources.packing_capacity);
+            pthread_mutex_unlock(&wh->robot_mutex);
+            return WS_ERR_NOMEM;
+        }
+        wh->resources.packing_capacity = packing_cap;
+    }
+    pthread_mutex_unlock(&wh->robot_mutex);
+
+    ws_trace_log(wh, "SIM_STATE",
+                 "Resource capacities set to Pathway=%d, Packing=%d (sem_t)",
+                 pathway_cap, packing_cap);
+    ws_warehouse_persist_if_linked(wh, "config_update");
+    return WS_OK;
+}
+
 WsStatus waresync_set_sim_speed(WsWarehouse *wh, double speed_multiplier) {
     if (!wh || !isfinite(speed_multiplier)) return WS_ERR_INVALID_ARG;
     double clamped = clamp_speed(speed_multiplier);

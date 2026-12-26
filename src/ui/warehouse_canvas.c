@@ -1021,7 +1021,9 @@ static void draw_side_docks(cairo_t *cr, const WsWarehouseCanvas *c, const WsLay
     draw_txt_centered(cr, phdr, L->pack_x + L->pack_w * 0.5, L->pack_y + 16.0,
                       9.2, TRUE, 0.48, 0.82, 1.0, 0.95);
 
-    int stalls = (c->packing_cap > 0 && c->packing_cap <= 4) ? c->packing_cap : 2;
+    int stalls = (c->packing_cap > 0 && c->packing_cap <= 6)
+                     ? c->packing_cap
+                     : (c->packing_cap > 6 ? 6 : 2);
     double avail_h = L->pack_h - 40.0;
     double sg = 10.0;
     double stall_h = (avail_h - sg * (double)(stalls - 1)) / (double)stalls;

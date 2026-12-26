@@ -851,11 +851,13 @@ static WsStatus atomic_save_locked(WsWarehouse *wh, const char *filepath) {
                 waresync_algo_to_str(wh->robots[i].algo),
                 (i + 1 < wh->robot_count) ? " " : "\n");
     }
-    fprintf(fp, "# WARESYNC_META prevent_deadlock=%d global_algo=%s use_global=%d rr_quantum_ms=%d\n",
+    fprintf(fp, "# WARESYNC_META prevent_deadlock=%d global_algo=%s use_global=%d rr_quantum_ms=%d pathway_cap=%d packing_cap=%d\n",
             prevent_dl ? 1 : 0,
             waresync_algo_to_str(wh->global_algo),
             wh->use_global_algo ? 1 : 0,
-            quantum_ms);
+            quantum_ms,
+            wh->resources.pathway_capacity,
+            wh->resources.packing_capacity);
     pthread_mutex_unlock(&wh->robot_mutex);
 
     pthread_mutex_lock(&wh->inventory_mutex);
@@ -1100,6 +1102,7 @@ WsWarehouse *waresync_load_file(const char *filepath, WsStatus *out_status) {
             if (strncmp(line, "# WARESYNC_META ", 16) == 0) {
                 char *ms = line + 16;
                 int prevent_val = 1, use_glob = 0, qms = WS_DEFAULT_QUANTUM_MS;
+                int path_cap = 2, pack_cap = 2;
                 char algo_tok[32] = "FCFS";
                 char *p = strstr(ms, "prevent_deadlock=");
                 if (p) prevent_val = atoi(p + 17);
@@ -1107,6 +1110,10 @@ WsWarehouse *waresync_load_file(const char *filepath, WsStatus *out_status) {
                 if (p) use_glob = atoi(p + 11);
                 p = strstr(ms, "rr_quantum_ms=");
                 if (p) qms = atoi(p + 14);
+                p = strstr(ms, "pathway_cap=");
+                if (p) path_cap = atoi(p + 12);
+                p = strstr(ms, "packing_cap=");
+                if (p) pack_cap = atoi(p + 12);
                 p = strstr(ms, "global_algo=");
                 if (p) {
                     size_t k = 0;
@@ -1124,6 +1131,14 @@ WsWarehouse *waresync_load_file(const char *filepath, WsStatus *out_status) {
                 atomic_store(&wh->resources.prevent_deadlock, prevent_val != 0);
                 wh->use_global_algo = (use_glob != 0);
                 if (qms > 0) wh->rr_quantum_ms = qms;
+                if (path_cap >= WS_MIN_RESOURCE_CAP && path_cap <= WS_MAX_RESOURCE_CAP &&
+                    pack_cap >= WS_MIN_RESOURCE_CAP && pack_cap <= WS_MAX_RESOURCE_CAP &&
+                    (path_cap != wh->resources.pathway_capacity ||
+                     pack_cap != wh->resources.packing_capacity)) {
+                    ws_res_destroy(&wh->resources);
+                    ws_res_init(&wh->resources, path_cap, pack_cap);
+                    atomic_store(&wh->resources.prevent_deadlock, prevent_val != 0);
+                }
             } else if (strncmp(line, "# LOG ", 6) == 0) {
                 /* Fast single-pass O(L) parser: '# LOG seq|sim_t|CATEGORY|message' */
                 char *p1 = line + 6;

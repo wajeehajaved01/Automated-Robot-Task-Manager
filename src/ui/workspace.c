@@ -36,6 +36,8 @@ typedef struct {
     GtkWidget *algo_dropdown;
     GtkWidget *quantum_spin;
     GtkWidget *robot_spin;
+    GtkWidget *pathway_spin;
+    GtkWidget *packing_spin;
     GtkWidget *radio_on;
     GtkWidget *radio_off;
     GtkWidget *lock_note;
@@ -866,6 +868,19 @@ static void on_config_apply_clicked(GtkButton *btn, gpointer user_data)
         waresync_set_robot_count(ws->warehouse, rc);
     }
 
+    /* Apply Pathway / Packing semaphore capacities (2..16) if no slots are held */
+    int pwc = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(dlg->pathway_spin));
+    int pkc = gtk_spin_button_get_value_as_int(GTK_SPIN_BUTTON(dlg->packing_spin));
+    if (pwc != ws->warehouse->resources.pathway_capacity ||
+        pkc != ws->warehouse->resources.packing_capacity) {
+        WsStatus cs = waresync_set_resource_caps(ws->warehouse, pwc, pkc);
+        if (cs == WS_ERR_CONFIG_LOCKED) {
+            gtk_label_set_text(GTK_LABEL(dlg->save_status),
+                               "Pause/Reset simulation (with 0 active slots) to change semaphore capacities.");
+            return;
+        }
+    }
+
     /* Deadlock Prevention radio group (strict guard: disabled when running with held locks) */
     gboolean want_on = gtk_check_button_get_active(GTK_CHECK_BUTTON(dlg->radio_on));
     WsStatus ds = waresync_set_deadlock_prevention_strict(ws->warehouse, want_on != FALSE);
@@ -960,6 +975,30 @@ void ws_workspace_open_config_dialog(WsWorkspace *ws)
     gtk_box_append(GTK_BOX(row_qr), qbox);
     gtk_box_append(GTK_BOX(row_qr), rbox);
     gtk_box_append(GTK_BOX(content), row_qr);
+
+    gboolean can_edit_sem = (!snap.running || snap.paused) &&
+                            snap.pathway_used == 0 && snap.packing_used == 0;
+    GtkWidget *row_sem = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 12);
+    GtkWidget *pwbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    gtk_widget_set_hexpand(pwbox, TRUE);
+    gtk_box_append(GTK_BOX(pwbox), make_label("Pathway Slots (sem_t) [2-16]", "ws-field-label"));
+    dlg->pathway_spin = gtk_spin_button_new_with_range(WS_MIN_RESOURCE_CAP, WS_MAX_RESOURCE_CAP, 1);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(dlg->pathway_spin),
+                              snap.pathway_capacity >= WS_MIN_RESOURCE_CAP ? snap.pathway_capacity : WS_MIN_RESOURCE_CAP);
+    gtk_widget_set_sensitive(dlg->pathway_spin, can_edit_sem);
+    gtk_box_append(GTK_BOX(pwbox), dlg->pathway_spin);
+
+    GtkWidget *pkbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    gtk_widget_set_hexpand(pkbox, TRUE);
+    gtk_box_append(GTK_BOX(pkbox), make_label("Packing Bays (sem_t) [2-16]", "ws-field-label"));
+    dlg->packing_spin = gtk_spin_button_new_with_range(WS_MIN_RESOURCE_CAP, WS_MAX_RESOURCE_CAP, 1);
+    gtk_spin_button_set_value(GTK_SPIN_BUTTON(dlg->packing_spin),
+                              snap.packing_capacity >= WS_MIN_RESOURCE_CAP ? snap.packing_capacity : WS_MIN_RESOURCE_CAP);
+    gtk_widget_set_sensitive(dlg->packing_spin, can_edit_sem);
+    gtk_box_append(GTK_BOX(pkbox), dlg->packing_spin);
+    gtk_box_append(GTK_BOX(row_sem), pwbox);
+    gtk_box_append(GTK_BOX(row_sem), pkbox);
+    gtk_box_append(GTK_BOX(content), row_sem);
 
     /* Deadlock Prevention Radio Group (ON / OFF) */
     gtk_box_append(GTK_BOX(content), make_label("DEADLOCK PREVENTION MODE", "ws-section-kicker"));
