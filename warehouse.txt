@@ -1,0 +1,15 @@
+temp 1
+4
+FCFS FCFS FCFS FCFS
+# WARESYNC_META prevent_deadlock=1 global_algo=FCFS use_global=0 rr_quantum_ms=500
+# ITEM_META a|kg|10.00
+a 1.00
+# ITEM_META b|kg|10.00
+b 1.00
+# ITEM_META c|kg|10.00
+c 2.50
+# LOG 1|0.00|ADMIN_UPDATE|Added item 'a' (1.00 kg, low threshold 10.0)
+# LOG 2|0.00|ADMIN_UPDATE|Added item 'b' (1.00 kg, low threshold 10.0)
+# LOG 3|0.00|ADMIN_UPDATE|Added item 'c' (2.50 kg, low threshold 10.0)
+# LOG 4|0.00|FILE_SYNC|Loaded '/mnt/d/OS LAB/Lab Project/WareSync/warehouse.txt' into heap (3 items, 4 robots, hash cap 32)
+# LOG 5|0.00|SIM_STATE|Simulation started (4 robots, Deadlock Prevention ON)

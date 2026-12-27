@@ -1,0 +1,1352 @@
+/* ============================================================================
+ * WareSync — MongoDB Atlas Dark Theme (IHCI Typography & Visual Hierarchy)
+ *   Canvas:  #001E2B (Midnight Forest)    Accent: #00ED64 (Leaf Green)
+ *   Panel:   #082430 (Deep Teal Slate)    Hover:  #113747
+ *   Card:    #0C2D3B (Elevated Surface)   Border: #1E3F4E
+ *   Text:    #F9FBFA (Crisp Light)        Muted:  #8FA6B0
+ * ============================================================================ */
+
+@define-color ws-bg #001E2B;
+@define-color ws-inset #00151F;
+@define-color ws-panel #082430;
+@define-color ws-surface #0C2D3B;
+@define-color ws-surface-hover #113747;
+@define-color ws-border #1E3F4E;
+@define-color ws-border-strong #2C5568;
+@define-color ws-text #F9FBFA;
+@define-color ws-secondary #C1D1D7;
+@define-color ws-muted #8FA6B0;
+@define-color ws-accent #00ED64;
+@define-color ws-accent-hover #1DF578;
+@define-color ws-accent-dark #00684A;
+@define-color ws-cyan #0498EC;
+@define-color ws-blue #5BC0FF;
+@define-color ws-amber #FFC010;
+@define-color ws-danger #FF4C4C;
+
+/* Global Base */
+.ws-window,
+.ws-pipeline-root,
+.ws-welcome,
+.ws-selection {
+    background-color: @ws-bg;
+    color: @ws-text;
+    font-family: "Segoe UI", "Inter", "Noto Sans", sans-serif;
+    font-size: 13px;
+}
+
+/* Scrollbars — ultra subtle Atlas style */
+scrollbar slider {
+    background-color: rgba(143, 166, 176, 0.25);
+    border-radius: 999px;
+    min-width: 6px;
+    min-height: 6px;
+}
+
+scrollbar slider:hover {
+    background-color: rgba(0, 237, 100, 0.45);
+}
+
+scrollbar trough {
+    background: transparent;
+}
+
+/* Focus Ring — accessible keyboard clarity */
+button:focus-visible,
+entry:focus-visible,
+spinbutton:focus-visible {
+    outline: 2px solid @ws-accent;
+    outline-offset: 2px;
+}
+
+/* Brand Mark */
+.ws-brand-mark {
+    min-width: 30px;
+    min-height: 30px;
+}
+
+/* Shared Buttons (Fitts's Law: generous 34-38px targets) */
+.ws-button {
+    border-radius: 8px;
+    padding: 7px 14px;
+    min-height: 34px;
+    font-size: 13px;
+    font-weight: 600;
+    transition: background-color 140ms ease, border-color 140ms ease;
+}
+
+.ws-button-primary {
+    background: @ws-accent;
+    color: #001E2B;
+    border: 1px solid @ws-accent;
+    font-weight: 700;
+}
+
+.ws-button-primary:hover {
+    background: @ws-accent-hover;
+    border-color: @ws-accent-hover;
+}
+
+.ws-button-primary:disabled {
+    background: rgba(0, 237, 100, 0.25);
+    color: #8FA6B0;
+    border-color: transparent;
+}
+
+.ws-button-outline-green {
+    background: rgba(0, 237, 100, 0.10);
+    color: @ws-accent;
+    border: 1px solid rgba(0, 237, 100, 0.45);
+    font-weight: 700;
+}
+
+.ws-button-outline-green:hover {
+    background: rgba(0, 237, 100, 0.20);
+    border-color: @ws-accent;
+}
+
+.ws-button-ghost {
+    background: @ws-surface;
+    color: @ws-text;
+    border: 1px solid @ws-border;
+}
+
+.ws-button-ghost:hover {
+    background: @ws-surface-hover;
+    border-color: @ws-border-strong;
+}
+
+.ws-button-danger {
+    background: rgba(255, 76, 76, 0.14);
+    color: #FF8A8A;
+    border: 1px solid rgba(255, 76, 76, 0.42);
+}
+
+.ws-button-danger:hover {
+    background: rgba(255, 76, 76, 0.24);
+}
+
+/* Form Inputs — clean dark Atlas wells */
+entry,
+spinbutton {
+    background: @ws-inset;
+    color: @ws-text;
+    border: 1px solid @ws-border;
+    border-radius: 7px;
+    padding: 4px 8px;
+    min-height: 34px;
+    font-size: 13px;
+}
+
+entry:focus,
+spinbutton:focus-within {
+    border-color: @ws-accent;
+}
+
+dropdown > button {
+    background: @ws-inset;
+    color: @ws-text;
+    border: 1px solid @ws-border;
+    border-radius: 7px;
+    padding: 4px 10px;
+    min-height: 34px;
+    font-size: 13px;
+    font-weight: 500;
+}
+
+dropdown > button:hover {
+    border-color: @ws-border-strong;
+    background: #06212C;
+}
+
+popover.background > contents {
+    background: @ws-surface;
+    color: @ws-text;
+    border: 1px solid @ws-border-strong;
+    border-radius: 10px;
+    padding: 4px;
+}
+
+/* Check / Radio buttons */
+checkbutton {
+    color: @ws-secondary;
+    font-size: 13px;
+}
+
+checkbutton check,
+checkbutton radio {
+    background: @ws-inset;
+    border: 1px solid @ws-border-strong;
+}
+
+checkbutton:checked check,
+checkbutton:checked radio {
+    background: @ws-accent;
+    border-color: @ws-accent;
+    color: #001E2B;
+}
+
+/* Scale / Speed Slider */
+scale trough {
+    background: @ws-inset;
+    border: 1px solid @ws-border;
+    border-radius: 999px;
+    min-height: 6px;
+}
+
+scale highlight {
+    background: @ws-accent;
+    border-radius: 999px;
+}
+
+scale slider {
+    background: @ws-text;
+    border: 2px solid @ws-accent;
+    border-radius: 999px;
+    min-width: 14px;
+    min-height: 14px;
+    margin: -5px 0;
+}
+
+/* ============================================================================
+ * Slim Top Header Bar (58px Atlas Navigation)
+ * ============================================================================ */
+
+.ws-pipe-header {
+    background: #001822;
+    border-bottom: 1px solid @ws-border;
+    padding: 8px 16px;
+    min-height: 58px;
+}
+
+.ws-pipe-brand {
+    font-weight: 800;
+    font-size: 16px;
+    color: @ws-text;
+    letter-spacing: 0.2px;
+    margin-right: 4px;
+}
+
+.ws-hdr-pill {
+    background: @ws-panel;
+    border: 1px solid @ws-border;
+    border-radius: 8px;
+    padding: 6px 12px;
+    min-height: 34px;
+    color: @ws-text;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.ws-hdr-pill:hover {
+    background: @ws-surface-hover;
+    border-color: @ws-border-strong;
+}
+
+.ws-wh-name {
+    font-weight: 700;
+    font-size: 13px;
+    color: @ws-text;
+}
+
+.ws-hdr-badge {
+    border-radius: 999px;
+    padding: 4px 11px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    background: rgba(4, 152, 236, 0.14);
+    color: #67C8FF;
+    border: 1px solid rgba(4, 152, 236, 0.38);
+}
+
+.ws-badge-on {
+    background: rgba(0, 237, 100, 0.14);
+    color: @ws-accent;
+    border-color: rgba(0, 237, 100, 0.42);
+}
+
+.ws-badge-off {
+    background: rgba(255, 192, 16, 0.16);
+    color: #FFD14D;
+    border-color: rgba(255, 192, 16, 0.48);
+}
+
+.ws-clock-pill {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 13px;
+    font-weight: 700;
+    color: @ws-text;
+    background: @ws-inset;
+    border: 1px solid @ws-border;
+    border-radius: 8px;
+    padding: 6px 11px;
+}
+
+.ws-speed-box {
+    background: @ws-inset;
+    border: 1px solid @ws-border;
+    border-radius: 8px;
+    padding: 2px 10px;
+    min-height: 34px;
+}
+
+.ws-speed-val {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: @ws-accent;
+}
+
+.ws-btn-mini {
+    background: @ws-surface;
+    color: @ws-text;
+    border: 1px solid @ws-border;
+    border-radius: 7px;
+    padding: 5px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    min-height: 34px;
+}
+
+.ws-btn-mini:hover {
+    background: @ws-surface-hover;
+    border-color: @ws-border-strong;
+}
+
+.ws-btn-mini-primary {
+    background: @ws-accent;
+    color: #001E2B;
+    border: 1px solid @ws-accent;
+    border-radius: 7px;
+    padding: 5px 14px;
+    font-size: 13px;
+    font-weight: 800;
+    min-height: 34px;
+}
+
+.ws-btn-mini-primary:hover {
+    background: @ws-accent-hover;
+}
+
+.ws-btn-mini-danger {
+    background: rgba(255, 76, 76, 0.16);
+    color: #FF9494;
+    border: 1px solid rgba(255, 76, 76, 0.42);
+    border-radius: 7px;
+    padding: 4px 10px;
+    font-size: 14px;
+    font-weight: 700;
+    min-height: 34px;
+}
+
+.ws-btn-mini-danger:hover {
+    background: rgba(255, 76, 76, 0.28);
+}
+
+/* ============================================================================
+ * High-Contrast Red Deadlock Alert Banner
+ * ============================================================================ */
+
+.ws-deadlock-banner {
+    background: #5C1414;
+    border-top: 2px solid @ws-danger;
+    border-bottom: 2px solid @ws-danger;
+    padding: 10px 18px;
+}
+
+.ws-deadlock-title {
+    color: #FFFFFF;
+    font-weight: 800;
+    font-size: 15px;
+    letter-spacing: 0.2px;
+}
+
+.ws-deadlock-chain {
+    color: #FFD1D1;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.ws-btn-resolve {
+    background: @ws-danger;
+    color: #FFFFFF;
+    border: 1px solid #FF9A9A;
+    border-radius: 8px;
+    padding: 8px 18px;
+    font-weight: 800;
+    font-size: 13px;
+    min-height: 36px;
+}
+
+.ws-btn-resolve:hover {
+    background: #E03636;
+}
+
+/* ============================================================================
+ * Main 4-Column Pipeline Canvas (Atlas Cards & Clean Breathing Room)
+ * ============================================================================ */
+
+.ws-pipeline-canvas {
+    padding: 14px 16px;
+    background: @ws-bg;
+}
+
+.ws-pipe-col {
+    background: @ws-panel;
+    border: 1px solid @ws-border;
+    border-radius: 12px;
+    padding: 12px;
+}
+
+.ws-pipe-arena {
+    background: #061E29;
+    border-color: @ws-border-strong;
+}
+
+.ws-col-title {
+    color: @ws-text;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.1px;
+}
+
+.ws-col-count {
+    background: @ws-surface-hover;
+    color: @ws-secondary;
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.ws-col-sub {
+    color: @ws-muted;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.ws-section-kicker {
+    color: @ws-muted;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.8px;
+    margin-top: 4px;
+}
+
+.ws-panel-card {
+    background: @ws-surface;
+    border: 1px solid @ws-border;
+    border-radius: 10px;
+    padding: 12px;
+}
+
+.ws-col-scroll {
+    background: transparent;
+}
+
+.ws-intake-row {
+    margin: 0;
+}
+
+.ws-compact-dd > button,
+.ws-compact-spin {
+    font-size: 13px;
+    min-height: 34px;
+}
+
+.ws-helper-muted {
+    color: @ws-muted;
+    font-size: 12px;
+}
+
+.ws-warn-amber {
+    color: #FFD14D;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ws-warn-error {
+    color: #FF8A8A;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.ws-warn-ok {
+    color: @ws-accent;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ws-empty-hint {
+    color: @ws-muted;
+    font-size: 13px;
+    padding: 8px 4px;
+}
+
+/* Queue & Scheduled Cards */
+.ws-queue-card,
+.ws-sched-card,
+.ws-inv-card {
+    background: @ws-surface;
+    border: 1px solid @ws-border;
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+
+.ws-queue-next {
+    border-left: 3px solid @ws-accent;
+    background: #0E3444;
+}
+
+.ws-sched-card {
+    background: #07222E;
+    border: 1px dashed @ws-border-strong;
+}
+
+.ws-card-id {
+    font-size: 14px;
+    font-weight: 700;
+    color: @ws-text;
+}
+
+.ws-card-meta {
+    font-size: 12px;
+    color: @ws-muted;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+}
+
+.ws-prio-pill {
+    background: @ws-inset;
+    color: @ws-secondary;
+    border: 1px solid @ws-border;
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.ws-card-items {
+    font-size: 13px;
+    color: @ws-secondary;
+}
+
+.ws-eta-badge {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: #67C8FF;
+}
+
+/* Hero Robot Fulfillment Cards */
+.ws-robot-card {
+    background: @ws-surface;
+    border: 1px solid @ws-border;
+    border-radius: 12px;
+    padding: 14px 16px;
+}
+
+.ws-card-deadlock {
+    border: 2px solid @ws-danger;
+    background: #3A1418;
+}
+
+.ws-robot-id {
+    font-size: 16px;
+    font-weight: 800;
+    color: @ws-text;
+}
+
+.ws-robot-rate {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    color: @ws-muted;
+    margin-left: 6px;
+}
+
+.ws-state-badge {
+    border-radius: 999px;
+    padding: 3px 11px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+}
+
+.ws-rstate-idle {
+    background: rgba(143, 166, 176, 0.14);
+    color: @ws-muted;
+    border: 1px solid rgba(143, 166, 176, 0.28);
+}
+
+.ws-rstate-lock {
+    background: rgba(4, 152, 236, 0.16);
+    color: #67C8FF;
+    border: 1px solid rgba(4, 152, 236, 0.42);
+}
+
+.ws-rstate-picking {
+    background: rgba(0, 237, 100, 0.16);
+    color: @ws-accent;
+    border: 1px solid rgba(0, 237, 100, 0.48);
+}
+
+.ws-rstate-packing {
+    background: rgba(4, 152, 236, 0.18);
+    color: #8CD6FF;
+    border: 1px solid rgba(91, 192, 255, 0.48);
+}
+
+.ws-rstate-blocked {
+    background: rgba(255, 192, 16, 0.18);
+    color: #FFD14D;
+    border: 1px solid rgba(255, 192, 16, 0.52);
+}
+
+.ws-rstate-deadlock {
+    background: @ws-danger;
+    color: #FFFFFF;
+    border: 1px solid #FF9A9A;
+}
+
+.ws-rstate-failed {
+    background: rgba(255, 76, 76, 0.20);
+    color: #FF9494;
+    border: 1px solid rgba(255, 76, 76, 0.52);
+}
+
+.ws-pbar trough,
+.ws-pbar-danger trough {
+    min-height: 8px;
+    border-radius: 999px;
+    background: @ws-inset;
+}
+
+.ws-pbar progress {
+    min-height: 8px;
+    border-radius: 999px;
+    background: @ws-accent;
+}
+
+.ws-pbar-danger progress {
+    min-height: 8px;
+    border-radius: 999px;
+    background: @ws-danger;
+}
+
+.ws-locks-row {
+    margin-top: 2px;
+}
+
+.ws-chip-held,
+.ws-chip-wait,
+.ws-chip-deadlock,
+.ws-chip-low {
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.ws-chip-held {
+    background: rgba(0, 237, 100, 0.14);
+    color: @ws-accent;
+    border: 1px solid rgba(0, 237, 100, 0.36);
+}
+
+.ws-chip-wait {
+    background: rgba(255, 192, 16, 0.16);
+    color: #FFD14D;
+    border: 1px solid rgba(255, 192, 16, 0.44);
+}
+
+.ws-chip-deadlock {
+    background: @ws-danger;
+    color: #FFFFFF;
+    border: 1px solid #FF9A9A;
+}
+
+.ws-chip-low {
+    background: rgba(255, 192, 16, 0.18);
+    color: #FFD14D;
+    border: 1px solid rgba(255, 192, 16, 0.50);
+}
+
+.ws-chip-info {
+    color: #67C8FF;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+/* Inventory Dock */
+.ws-inv-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: @ws-text;
+}
+
+.ws-inv-avail {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 14px;
+    font-weight: 800;
+    color: @ws-accent;
+}
+
+.ws-inv-avail-low {
+    color: @ws-amber;
+}
+
+.ws-inv-nums {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    color: @ws-muted;
+}
+
+/* Collapsible Bottom Drawer */
+.ws-bottom-drawer {
+    background: #001822;
+    border-top: 1px solid @ws-border;
+}
+
+.ws-drawer-toggle {
+    background: #001822;
+    border: none;
+    border-radius: 0;
+    padding: 8px 16px;
+    min-height: 36px;
+}
+
+.ws-drawer-toggle:hover {
+    background: @ws-panel;
+}
+
+.ws-drawer-toggle-text {
+    color: @ws-secondary;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.ws-drawer-tabs {
+    background: @ws-inset;
+}
+
+.ws-drawer-tabs header tab {
+    padding: 7px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: @ws-muted;
+}
+
+.ws-drawer-tabs header tab:checked {
+    color: @ws-accent;
+    border-bottom: 2px solid @ws-accent;
+}
+
+.ws-drawer-row-ok {
+    color: @ws-accent;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    padding: 3px 8px;
+}
+
+.ws-drawer-row-fail {
+    color: #FF8A8A;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    padding: 3px 8px;
+}
+
+.ws-trace-row {
+    color: @ws-secondary;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    padding: 2px 8px;
+}
+
+.ws-trace-danger {
+    color: #FF6B6B;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+}
+
+.ws-trace-ok {
+    color: @ws-accent;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+}
+
+.ws-trace-warn {
+    color: #FFD14D;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 2px 8px;
+}
+
+/* Modals (Warehouse Config & Settings) */
+.ws-modal-body {
+    padding: 22px;
+    background: @ws-bg;
+}
+
+.ws-modal-title {
+    font-size: 20px;
+    font-weight: 800;
+    color: @ws-text;
+}
+
+.ws-modal-card {
+    background: @ws-surface;
+    border: 1px solid @ws-border;
+    border-radius: 10px;
+    padding: 14px;
+}
+
+.ws-settings-item-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: @ws-text;
+}
+
+.ws-field-label {
+    font-size: 13px;
+    color: @ws-secondary;
+    font-weight: 600;
+}
+
+/* ============================================================================
+ * Welcome & Workspace Selection Screens (Cohesive MongoDB Atlas Dark Theme)
+ * ============================================================================ */
+
+.ws-welcome-top {
+    padding: 22px 32px;
+}
+
+.ws-welcome-top-brand {
+    font-size: 16px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    color: @ws-text;
+}
+
+.ws-welcome-top-meta {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+    color: @ws-muted;
+}
+
+.ws-welcome-body {
+    padding: 16px 40px;
+}
+
+.ws-welcome-eyebrow {
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 1.4px;
+    color: @ws-accent;
+}
+
+.ws-welcome-title {
+    font-size: 46px;
+    font-weight: 800;
+    color: @ws-text;
+    letter-spacing: -0.6px;
+}
+
+.ws-welcome-tagline {
+    font-size: 20px;
+    font-weight: 600;
+    color: @ws-secondary;
+}
+
+.ws-welcome-description {
+    font-size: 15px;
+    color: @ws-muted;
+}
+
+.ws-welcome-chip {
+    background: @ws-surface;
+    border: 1px solid @ws-border;
+    border-radius: 999px;
+    padding: 6px 14px;
+    font-size: 12px;
+    font-weight: 600;
+    color: @ws-secondary;
+    margin-left: 8px;
+}
+
+.ws-welcome-chip:first-child {
+    margin-left: 0;
+}
+
+.ws-illustration-frame {
+    background: @ws-panel;
+    border: 1px solid @ws-border;
+    border-radius: 16px;
+    padding: 20px;
+}
+
+.ws-welcome-footer {
+    padding: 20px 32px;
+    border-top: 1px solid @ws-border;
+    background: #001822;
+}
+
+.ws-hint-dot {
+    color: @ws-accent;
+    font-size: 12px;
+}
+
+.ws-key-hint {
+    color: @ws-muted;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.8px;
+}
+
+.ws-continue-button {
+    background: @ws-accent;
+    color: #001E2B;
+    border: none;
+    border-radius: 8px;
+    padding: 10px 26px;
+    font-size: 14px;
+    font-weight: 800;
+}
+
+.ws-continue-button:hover {
+    background: @ws-accent-hover;
+}
+
+.ws-selection-body {
+    padding: 24px 56px;
+}
+
+.ws-selection-heading {
+    font-size: 34px;
+    font-weight: 800;
+    color: @ws-text;
+}
+
+.ws-selection-subtitle {
+    font-size: 16px;
+    color: @ws-muted;
+}
+
+.ws-selection-footer {
+    padding: 16px 32px;
+}
+
+.ws-selection-hint {
+    font-size: 12px;
+    color: @ws-muted;
+    letter-spacing: 0.6px;
+}
+
+.ws-choice-card {
+    background: @ws-surface;
+    border: 1px solid @ws-border;
+    border-radius: 14px;
+    padding: 28px;
+}
+
+.ws-choice-card:hover {
+    background: @ws-surface-hover;
+    border-color: @ws-accent;
+}
+
+.ws-choice-icon {
+    color: @ws-accent;
+}
+
+.ws-choice-label {
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: @ws-accent;
+}
+
+.ws-choice-title {
+    font-size: 24px;
+    font-weight: 800;
+    color: @ws-text;
+}
+
+.ws-choice-description {
+    font-size: 15px;
+    color: @ws-secondary;
+}
+
+.ws-choice-meta {
+    font-size: 13px;
+    color: @ws-muted;
+}
+
+.ws-choice-cta {
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    color: @ws-accent;
+}
+
+.ws-choice-arrow {
+    color: @ws-accent;
+}
+
+/* PCB (Process Control Block) styling — MongoDB Atlas Dark Theme */
+.ws-pcb-mini {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: #67C8FF;
+    background: rgba(4, 152, 236, 0.10);
+    border: 1px solid rgba(4, 152, 236, 0.28);
+    border-radius: 6px;
+    padding: 3px 8px;
+}
+
+.ws-pcb-header {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: @ws-muted;
+    background: #061D27;
+    padding: 4px 8px;
+    border-bottom: 1px solid @ws-border;
+}
+
+.ws-pcb-running {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    color: @ws-accent;
+    padding: 2px 8px;
+}
+
+.ws-pcb-ready {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    font-weight: 600;
+    color: #67C8FF;
+    padding: 2px 8px;
+}
+
+.ws-pcb-done {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    color: @ws-muted;
+    padding: 2px 8px;
+}
+
+/* ============================================================================
+ * Semaphore Badges, Waiting Queue, Turn/Aging Pills & Upgraded PCB Table
+ * ============================================================================ */
+
+.ws-badge-sem {
+    background: rgba(4, 152, 236, 0.14);
+    color: #7AD0FF;
+    border-color: rgba(91, 192, 255, 0.38);
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+}
+
+.ws-section-kicker-wait {
+    color: #FFD14D;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.8px;
+    margin-top: 4px;
+}
+
+.ws-col-count-wait {
+    background: rgba(255, 192, 16, 0.18);
+    color: #FFD14D;
+    border: 1px solid rgba(255, 192, 16, 0.36);
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+.ws-queue-pos {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: @ws-muted;
+    min-width: 22px;
+}
+
+.ws-queue-turn {
+    border-left: 3px solid @ws-cyan;
+    background: #0A3044;
+}
+
+.ws-queue-esc {
+    border-left: 3px solid @ws-amber;
+    background: #1B2C33;
+}
+
+.ws-turn-pill {
+    background: rgba(4, 152, 236, 0.22);
+    color: #7AD0FF;
+    border: 1px solid rgba(91, 192, 255, 0.55);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+}
+
+.ws-esc-pill {
+    background: rgba(255, 192, 16, 0.20);
+    color: #FFD14D;
+    border: 1px solid rgba(255, 192, 16, 0.52);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+}
+
+.ws-prio-pill-aged {
+    background: rgba(4, 152, 236, 0.20);
+    color: #7AD0FF;
+    border: 1px solid rgba(91, 192, 255, 0.48);
+    border-radius: 999px;
+    padding: 1px 8px;
+    font-size: 11px;
+    font-weight: 800;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+}
+
+/* WAITING (Mutex Signal Queue) Cards */
+.ws-wait-card {
+    background: #14262E;
+    border: 1px solid rgba(255, 192, 16, 0.40);
+    border-left: 3px solid @ws-amber;
+    border-radius: 10px;
+    padding: 9px 11px;
+}
+
+.ws-wait-pos {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 11px;
+    font-weight: 800;
+    color: #FFD14D;
+    min-width: 22px;
+}
+
+.ws-wait-time {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: #FFD14D;
+}
+
+.ws-chip-sem {
+    background: rgba(4, 152, 236, 0.16);
+    color: #7AD0FF;
+    border: 1px solid rgba(91, 192, 255, 0.42);
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.3px;
+}
+
+/* Active Robot Embedded Mini PCB Card */
+.ws-pcb-card {
+    background: rgba(0, 21, 31, 0.72);
+    border: 1px solid rgba(4, 152, 236, 0.28);
+    border-radius: 8px;
+    padding: 7px 10px;
+}
+
+.ws-pcb-mini-text {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 11px;
+    font-weight: 600;
+    color: #C5E8FF;
+}
+
+.ws-pcb-q-lbl {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 10px;
+    font-weight: 600;
+    color: @ws-muted;
+}
+
+/* 5-State OS Process Lifecycle Bar */
+.ws-pcb-page {
+    padding: 6px 10px;
+}
+
+.ws-lifecycle-bar {
+    background: #061D27;
+    border: 1px solid @ws-border;
+    border-radius: 8px;
+    padding: 6px 12px;
+}
+
+.ws-lifecycle-arrow {
+    color: @ws-muted;
+    font-size: 14px;
+    font-weight: 700;
+}
+
+/* PCB State Pill Badges */
+.ws-pbadge {
+    border-radius: 999px;
+    padding: 2px 9px;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.4px;
+}
+
+.ws-pbadge-new {
+    background: rgba(143, 166, 176, 0.16);
+    color: #C1D1D7;
+    border: 1px solid rgba(143, 166, 176, 0.35);
+}
+
+.ws-pbadge-ready {
+    background: rgba(4, 152, 236, 0.18);
+    color: #7AD0FF;
+    border: 1px solid rgba(91, 192, 255, 0.45);
+}
+
+.ws-pbadge-run {
+    background: rgba(0, 237, 100, 0.18);
+    color: @ws-accent;
+    border: 1px solid rgba(0, 237, 100, 0.50);
+}
+
+.ws-pbadge-wait {
+    background: rgba(255, 192, 16, 0.20);
+    color: #FFD14D;
+    border: 1px solid rgba(255, 192, 16, 0.50);
+}
+
+.ws-pbadge-term {
+    background: rgba(143, 166, 176, 0.10);
+    color: @ws-muted;
+    border: 1px solid rgba(143, 166, 176, 0.22);
+}
+
+/* Structured PCB Table Rows */
+.ws-pcb-table-hdr {
+    background: #061D27;
+    border-bottom: 1px solid @ws-border-strong;
+    padding: 5px 10px;
+    border-radius: 6px;
+}
+
+.ws-pcb-col-hdr {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 0.5px;
+    color: @ws-muted;
+}
+
+.ws-pcb-row {
+    background: #06212C;
+    border: 1px solid rgba(30, 63, 78, 0.55);
+    border-radius: 6px;
+    padding: 4px 10px;
+}
+
+.ws-pcb-row-run {
+    background: rgba(0, 237, 100, 0.08);
+    border-color: rgba(0, 237, 100, 0.40);
+}
+
+.ws-pcb-row-wait {
+    background: rgba(255, 192, 16, 0.08);
+    border-color: rgba(255, 192, 16, 0.40);
+}
+
+.ws-pcb-cell,
+.ws-pcb-cell-strong,
+.ws-pcb-cell-cyan,
+.ws-pcb-cell-green,
+.ws-pcb-cell-amber,
+.ws-pcb-cell-muted {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 11px;
+}
+
+.ws-pcb-cell { color: @ws-secondary; }
+.ws-pcb-cell-strong { color: @ws-text; font-weight: 800; }
+.ws-pcb-cell-cyan { color: #7AD0FF; font-weight: 700; }
+.ws-pcb-cell-green { color: @ws-accent; font-weight: 700; }
+.ws-pcb-cell-amber { color: #FFD14D; font-weight: 700; }
+.ws-pcb-cell-muted { color: @ws-muted; }
+
+.ws-trace-signal {
+    color: #5BC8FF;
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 8px;
+}
+
+/* ============================================================================
+ * Full-Screen Live Warehouse Floor Presentation
+ * ============================================================================ */
+
+.ws-btn-fullscreen {
+    background: rgba(0, 237, 100, 0.14);
+    color: @ws-accent;
+    border: 1px solid rgba(0, 237, 100, 0.48);
+    border-radius: 7px;
+    padding: 4px 12px;
+    font-size: 12px;
+    font-weight: 800;
+    min-height: 30px;
+}
+
+.ws-btn-fullscreen:hover {
+    background: rgba(0, 237, 100, 0.25);
+    border-color: @ws-accent;
+}
+
+.ws-btn-fullscreen-active {
+    background: @ws-accent;
+    color: #001E2B;
+    border: 1px solid @ws-accent;
+}
+
+.ws-btn-fullscreen-active:hover {
+    background: @ws-accent-hover;
+}
+
+.ws-fs-host {
+    background: #00121B;
+    padding: 10px 14px;
+}
+
+.ws-fs-hud {
+    background: #061D27;
+    border: 1px solid @ws-border-strong;
+    border-radius: 10px;
+    padding: 10px 18px;
+}
+
+.ws-fs-hud-text {
+    font-family: "Cascadia Code", "Cascadia Mono", monospace;
+    font-size: 14px;
+    font-weight: 700;
+    color: @ws-text;
+}
+
+.ws-fs-hud-hint {
+    font-size: 12px;
+    font-weight: 600;
+    color: @ws-muted;
+}

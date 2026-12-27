@@ -833,12 +833,7 @@ scale slider {
     color: @ws-text;
 }
 
-.ws-welcome-top-meta {
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.8px;
-    color: @ws-muted;
-}
+/* Top-right metadata area — cleared of V1.0 dev markers */
 
 .ws-welcome-body {
     padding: 16px 40px;
@@ -884,6 +879,21 @@ scale slider {
     margin-left: 0;
 }
 
+/* Entry call-to-action below capability chips */
+.ws-welcome-entry {
+    background: @ws-inset;
+    border: 1px solid @ws-border;
+    border-radius: 28px;
+    padding: 8px 24px;
+    font-size: 13px;
+    font-weight: 600;
+    color: @ws-text;
+    margin-top: 8px;
+    min-height: 34px;
+    align-items: center;
+    display: flex;
+}
+
 .ws-illustration-frame {
     background: @ws-panel;
     border: 1px solid @ws-border;
@@ -919,8 +929,19 @@ scale slider {
     font-weight: 800;
 }
 
-.ws-continue-button:hover {
-    background: @ws-accent-hover;
+/* Quiet minimal loading bar — pulses indeterminately */
+.ws-continue-button.pulsing {
+    animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.4; }
+    100% { opacity: 1; }
+}
+
+.ws-continue-button[visible="false"] {
+    opacity: 0;
 }
 
 .ws-selection-body {

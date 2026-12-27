@@ -752,7 +752,6 @@ static void draw_robot_body(cairo_t *cr,
         cairo_stroke(cr);
     }
 }
-
 static void draw_shelves(cairo_t *cr, const WsWarehouseCanvas *c, const WsLayout *L) {
     if (c->shelf_count == 0) {
         round_rect(cr, L->shelf_x, L->shelf_y, L->shelf_w, L->shelf_h, 8.0);
@@ -820,12 +819,12 @@ static void draw_shelves(cairo_t *cr, const WsWarehouseCanvas *c, const WsLayout
         }
         cairo_stroke(cr);
 
-        /* Inner shelf planks & stacked crates */
+        /* Inner shelf planks & stacked crates (shifted down for 2-line header) */
         double inner_x = sx + 6.0;
         double inner_w = sw - 12.0;
-        double rack_top = sy + 22.0;
+        double rack_top = sy + 28.0;
         double rack_bot = sy + sh - 18.0;
-        double rack_h = fmax(18.0, rack_bot - rack_top);
+        double rack_h = fmax(16.0, rack_bot - rack_top);
         int rows = 2;
         int cols = (int)clampd(floor(inner_w / 14.0), 2.0, 5.0);
         double max_crates = (double)(rows * cols);
@@ -868,15 +867,31 @@ static void draw_shelves(cairo_t *cr, const WsWarehouseCanvas *c, const WsLayout
             }
         }
 
-        /* Item Name (truncated cleanly; longer in Full Screen!) */
-        char short_nm[24];
-        if (c->expanded) {
-            snprintf(short_nm, sizeof(short_nm), "%.16s%s", sv->name, strlen(sv->name) > 16 ? ".." : "");
+        /* Item Name (2 lines inside rack header so it fits without overlap) */
+        char line1[20] = {0};
+        char line2[20] = {0};
+        const char *sp = strchr(sv->name, ' ');
+        double font_sz = c->expanded ? 9.0 : 8.4;
+
+        if (sp && sp > sv->name && *(sp + 1) != '\0') {
+            size_t l1_len = (size_t)(sp - sv->name);
+            if (l1_len >= sizeof(line1)) l1_len = sizeof(line1) - 1;
+            memcpy(line1, sv->name, l1_len);
+            line1[l1_len] = '\0';
+
+            snprintf(line2, sizeof(line2), "%.14s%s",
+                     sp + 1, strlen(sp + 1) > 14 ? ".." : "");
+
+            draw_txt_centered(cr, line1, sx + sw * 0.5, sy + 10.5,
+                              font_sz, TRUE, 0.96, 0.98, 0.98, 1.0);
+            draw_txt_centered(cr, line2, sx + sw * 0.5, sy + 20.0,
+                              font_sz, TRUE, 0.96, 0.98, 0.98, 1.0);
         } else {
-            snprintf(short_nm, sizeof(short_nm), "%.11s%s", sv->name, strlen(sv->name) > 11 ? ".." : "");
+            snprintf(line1, sizeof(line1), "%.12s%s",
+                     sv->name, strlen(sv->name) > 12 ? ".." : "");
+            draw_txt_centered(cr, line1, sx + sw * 0.5, sy + 14.5,
+                              font_sz, TRUE, 0.96, 0.98, 0.98, 1.0);
         }
-        draw_txt_centered(cr, short_nm, sx + sw * 0.5, sy + 14.0,
-                          c->expanded ? 9.6 : 9.2, TRUE, 0.96, 0.98, 0.98, 1.0);
 
         /* Available qty footer */
         char qbuf[40];

@@ -66,16 +66,6 @@ static void draw_trace(cairo_t *cr, const WsPoint *points, gsize count,
     }
 }
 
-static void add_chip(GtkWidget *container, const gchar *text)
-{
-    GtkWidget *chip = gtk_label_new(text);
-
-    gtk_widget_add_css_class(chip, "ws-welcome-chip");
-    gtk_widget_set_focusable(chip, TRUE);
-    gtk_label_set_xalign(GTK_LABEL(chip), 0.0);
-    gtk_box_append(GTK_BOX(container), chip);
-}
-
 static WsPoint cubic_point(gdouble t, WsPoint p0, WsPoint p1,
                            WsPoint p2, WsPoint p3)
 {
@@ -381,8 +371,8 @@ static void draw_warehouse(GtkDrawingArea *area, cairo_t *cr, gint width,
 
     draw_text(cr, "WAREHOUSE / AISLE 04", 24.0, 32.0, 10.0,
               0.50, 0.64, 0.67);
-    draw_text(cr, "LIVE TELEMETRY", 24.0, 51.0, 8.0,
-              0.36, 0.50, 0.53);
+    draw_text(cr, "LIVE TELEMETRY", 24.0, 51.0, 12.0,
+              0.72, 0.94, 0.84);
     draw_status_pill(cr, elapsed);
 
     draw_rack(cr, 28.0, 88.0, 166.0, 0);
@@ -426,8 +416,8 @@ static void draw_warehouse(GtkDrawingArea *area, cairo_t *cr, gint width,
     draw_robot(cr, robot, phase <= 1.0 ? angle : angle + 3.14159265359,
                0.30, 0.62, 0.98);
 
-    draw_text(cr, "AUTONOMOUS FLEET  /  ROUTE ACTIVE", 34.0, 389.0, 8.0,
-              0.40, 0.56, 0.59);
+    draw_text(cr, "AUTONOMOUS FLEET  /  ROUTE ACTIVE", 34.0, 389.0, 12.0,
+              0.72, 0.94, 0.84);
     draw_metrics(cr);
     cairo_restore(cr);
 }
@@ -524,12 +514,6 @@ static void trigger_continue(WsWelcome *welcome)
     }
 }
 
-static void on_continue_clicked(GtkButton *button, gpointer user_data)
-{
-    (void)button;
-    trigger_continue(user_data);
-}
-
 static gboolean on_key_pressed(GtkEventControllerKey *controller,
                                guint keyval, guint keycode,
                                GdkModifierType state, gpointer user_data)
@@ -555,7 +539,6 @@ WsWelcome *ws_welcome_new(WsWelcomeContinueCallback callback,
     GtkWidget *brand_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
     GtkWidget *brand_mark = ws_header_create_brand_mark();
     GtkWidget *brand = gtk_label_new("WARESYNC");
-    GtkWidget *version = gtk_label_new("STARTUP  /  V1.0");
     GtkWidget *top_spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     GtkWidget *body = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 48);
     GtkWidget *left = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
@@ -573,8 +556,11 @@ WsWelcome *ws_welcome_new(WsWelcomeContinueCallback callback,
     GtkWidget *hint = gtk_label_new("PRESS SPACE TO CONTINUE");
     GtkWidget *footer_spacer = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
     GtkWidget *button_content = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 10);
+    (void)button_content;
     GtkWidget *button_label = gtk_label_new("Continue");
+    (void)button_label;
     GtkWidget *button_arrow = gtk_image_new_from_icon_name("go-next-symbolic");
+    (void)button_arrow;
     GtkEventController *key_controller = gtk_event_controller_key_new();
 
     welcome->callback = callback;
@@ -592,18 +578,16 @@ WsWelcome *ws_welcome_new(WsWelcomeContinueCallback callback,
     gtk_widget_add_css_class(top, "ws-welcome-top");
     gtk_widget_add_css_class(brand_box, "ws-brand-lockup");
     gtk_widget_add_css_class(brand, "ws-welcome-top-brand");
-    gtk_widget_add_css_class(version, "ws-welcome-top-meta");
     gtk_label_set_xalign(GTK_LABEL(brand), 0.0);
-    gtk_label_set_xalign(GTK_LABEL(version), 1.0);
     gtk_widget_set_hexpand(top_spacer, TRUE);
 
     gtk_box_append(GTK_BOX(brand_box), brand_mark);
     gtk_box_append(GTK_BOX(brand_box), brand);
     gtk_box_append(GTK_BOX(top), brand_box);
     gtk_box_append(GTK_BOX(top), top_spacer);
-    gtk_box_append(GTK_BOX(top), version);
 
     gtk_widget_add_css_class(eyebrow, "ws-welcome-eyebrow");
+    gtk_widget_set_margin_top(eyebrow, 8);
     gtk_widget_add_css_class(title, "ws-welcome-title");
     gtk_widget_add_css_class(tagline, "ws-welcome-tagline");
     gtk_widget_add_css_class(description, "ws-welcome-description");
@@ -618,15 +602,13 @@ WsWelcome *ws_welcome_new(WsWelcomeContinueCallback callback,
     gtk_widget_add_css_class(left, "ws-welcome-copy");
     gtk_widget_set_hexpand(left, TRUE);
     gtk_widget_set_valign(left, GTK_ALIGN_CENTER);
+    gtk_box_set_spacing(GTK_BOX(left), 12);
     gtk_box_append(GTK_BOX(left), eyebrow);
     gtk_box_append(GTK_BOX(left), title);
     gtk_box_append(GTK_BOX(left), tagline);
     gtk_box_append(GTK_BOX(left), description);
     gtk_widget_set_margin_top(chips, 28);
     gtk_box_append(GTK_BOX(left), chips);
-    add_chip(chips, "AUTONOMOUS ROBOTS");
-    add_chip(chips, "TASK ORCHESTRATION");
-    add_chip(chips, "LIVE OPERATIONS");
 
     gtk_widget_add_css_class(body, "ws-welcome-body");
     gtk_widget_set_hexpand(body, TRUE);
@@ -641,20 +623,9 @@ WsWelcome *ws_welcome_new(WsWelcomeContinueCallback callback,
     gtk_box_append(GTK_BOX(hint_box), hint);
     gtk_widget_set_hexpand(footer_spacer, TRUE);
 
-    welcome->continue_button = gtk_button_new();
-    gtk_widget_add_css_class(welcome->continue_button, "ws-continue-button");
-    gtk_widget_add_css_class(button_label, "ws-continue-label");
-    gtk_image_set_icon_size(GTK_IMAGE(button_arrow), GTK_ICON_SIZE_NORMAL);
-    gtk_box_append(GTK_BOX(button_content), button_label);
-    gtk_box_append(GTK_BOX(button_content), button_arrow);
-    gtk_button_set_child(GTK_BUTTON(welcome->continue_button), button_content);
-    g_signal_connect(welcome->continue_button, "clicked",
-                     G_CALLBACK(on_continue_clicked), welcome);
-
     gtk_widget_add_css_class(footer, "ws-welcome-footer");
     gtk_box_append(GTK_BOX(footer), hint_box);
     gtk_box_append(GTK_BOX(footer), footer_spacer);
-    gtk_box_append(GTK_BOX(footer), welcome->continue_button);
 
     gtk_event_controller_set_propagation_phase(key_controller,
                                                GTK_PHASE_CAPTURE);
@@ -693,7 +664,7 @@ void ws_welcome_set_active(WsWelcome *welcome, gboolean active)
 void ws_welcome_focus_default(WsWelcome *welcome)
 {
     if (welcome != NULL && welcome->root != NULL) {
-        gtk_widget_grab_focus(welcome->continue_button);
+        gtk_widget_grab_focus(welcome->root);
     }
 }
 

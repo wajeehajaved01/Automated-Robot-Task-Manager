@@ -1,0 +1,20 @@
+Central Warehouse
+2
+FCFS FCFS
+# WARESYNC_META prevent_deadlock=1 global_algo=FCFS use_global=1 rr_quantum_ms=500
+# ITEM_META Basmati Rice|kg|8.00
+Basmati Rice 20.00
+# ITEM_META White Sugar|kg|8.00
+White Sugar 20.00
+# ITEM_META Cooking Oil|L|6.00
+Cooking Oil 16.00
+# ITEM_META Wheat Flour|kg|10.00
+Wheat Flour 30.00
+# LOG 1|0.00|SIM_STATE|Scheduling algorithm set to FCFS (global)
+# LOG 2|0.00|SIM_STATE|Deadlock Prevention mode: ON (Canonical Lock Ordering - breaks Circular Wait)
+# LOG 3|0.00|ADMIN_UPDATE|Added item 'Basmati Rice' (20.00 kg, low threshold 8.0)
+# LOG 4|0.00|ADMIN_UPDATE|Added item 'White Sugar' (20.00 kg, low threshold 8.0)
+# LOG 5|0.00|ADMIN_UPDATE|Added item 'Cooking Oil' (16.00 L, low threshold 6.0)
+# LOG 6|0.00|ADMIN_UPDATE|Added item 'Wheat Flour' (30.00 kg, low threshold 10.0)
+# LOG 7|0.00|FILE_SYNC|Saved warehouse to 'data/central_warehouse.txt' (write #1)
+# LOG 8|0.00|SIM_STATE|Simulation started (2 robots, Deadlock Prevention ON)
