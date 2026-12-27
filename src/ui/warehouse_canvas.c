@@ -12,7 +12,7 @@
 #define MAX_FLYING_ARCS   24
 #define MAX_PARTICLES     64
 #define MAX_FLOATING_TAGS 24
-#define MAX_SHELF_VIS     8
+#define MAX_SHELF_VIS     WS_MAX_ITEMS
 
 typedef struct {
     gboolean active;
@@ -316,12 +316,12 @@ static void compute_layout(double w, double h, WsLayout *L) {
     L->shelf_x = L->ready_x + L->ready_w + 14.0;
     L->shelf_w = fmax(160.0, L->pack_x - 14.0 - L->shelf_x);
     L->shelf_y = 34.0;
-    L->shelf_h = clampd(h * 0.25, 68.0, 92.0);
+    L->shelf_h = clampd(h * 0.42, 128.0, 168.0);
 
-    L->path_y = L->shelf_y + L->shelf_h + 26.0;
-    L->floor_y = clampd(h - 74.0, L->path_y + 42.0, h - 54.0);
-    L->floor_x0 = L->shelf_x + 28.0;
-    L->floor_x1 = L->shelf_x + L->shelf_w - 28.0;
+    L->path_y = L->shelf_y + L->shelf_h + 24.0;
+    L->floor_y = clampd(h - 60.0, L->path_y + 44.0, h - 46.0);
+    L->floor_x0 = L->shelf_x + 22.0;
+    L->floor_x1 = L->shelf_x + L->shelf_w - 22.0;
 }
 
 static int find_shelf_vis_idx(const WsWarehouseCanvas *c, int item_id) {
@@ -332,21 +332,55 @@ static int find_shelf_vis_idx(const WsWarehouseCanvas *c, int item_id) {
     return -1;
 }
 
+static void shelf_rect(const WsWarehouseCanvas *c, const WsLayout *L, int sidx,
+                       double *out_x, double *out_y, double *out_w, double *out_h) {
+    int n = (c->shelf_count > 0) ? c->shelf_count : 1;
+    int rows = (n > 1) ? 2 : 1;
+    int cols_top = (n + 1) / rows;
+    int cols_bot = n - cols_top;
+    int row = (rows == 1 || sidx < cols_top) ? 0 : 1;
+    int col = (row == 0) ? sidx : (sidx - cols_top);
+    int row_cols = (row == 0) ? cols_top : cols_bot;
+    double col_gap = (cols_top > 8) ? 4.0 : ((cols_top > 5) ? 6.0 : 8.0);
+    double row_gap = 14.0;
+    double sw = (L->shelf_w - col_gap * (double)(cols_top - 1)) / (double)cols_top;
+    if (sw > 96.0) sw = 96.0;
+    if (sw < 18.0) sw = 18.0;
+    double sh = (rows == 2) ? (L->shelf_h - row_gap) * 0.5 : L->shelf_h;
+    double row_used = sw * (double)row_cols + col_gap * (double)(row_cols - 1);
+    double start_x = L->shelf_x + (L->shelf_w - row_used) * 0.5;
+    *out_x = start_x + (double)col * (sw + col_gap);
+    *out_y = L->shelf_y + (double)row * (sh + row_gap);
+    *out_w = sw;
+    *out_h = sh;
+}
+
 static void shelf_center(const WsWarehouseCanvas *c, const WsLayout *L, int sidx,
                          double *out_x, double *out_y) {
-    int n = (c->shelf_count > 0) ? c->shelf_count : 1;
-    double gap = 8.0;
-    double sw = (L->shelf_w - gap * (double)(n - 1)) / (double)n;
-    if (sw > 96.0) {
-        double total_used = sw * n + gap * (n - 1);
-        double want = 96.0 * n + gap * (n - 1);
-        double start = L->shelf_x + (total_used - want) * 0.5;
-        sw = 96.0;
-        *out_x = start + (double)sidx * (sw + gap) + sw * 0.5;
-    } else {
-        *out_x = L->shelf_x + (double)sidx * (sw + gap) + sw * 0.5;
+    double sx, sy, sw, sh;
+    shelf_rect(c, L, sidx, &sx, &sy, &sw, &sh);
+    *out_x = sx + sw * 0.5;
+    *out_y = sy + sh * 0.55;
+}
+
+static void draw_txt_fit_centered(cairo_t *cr, const char *text, double cx, double y,
+                                  double max_w, double pref_size, double min_size,
+                                  gboolean bold, gboolean mono,
+                                  double r, double g, double b, double a) {
+    cairo_text_extents_t ext;
+    double sz = pref_size;
+    cairo_select_font_face(cr, mono ? "Cascadia Code" : "Segoe UI", CAIRO_FONT_SLANT_NORMAL,
+                           bold ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
+    cairo_set_font_size(cr, sz);
+    cairo_text_extents(cr, text ? text : "", &ext);
+    if (max_w > 4.0 && ext.width > max_w && ext.width > 1e-3) {
+        sz = fmax(min_size, sz * (max_w / ext.width));
+        cairo_set_font_size(cr, sz);
+        cairo_text_extents(cr, text ? text : "", &ext);
     }
-    *out_y = L->shelf_y + L->shelf_h * 0.55;
+    cairo_set_source_rgba(cr, r, g, b, a);
+    cairo_move_to(cr, cx - (ext.width * 0.5 + ext.x_bearing), y);
+    cairo_show_text(cr, text ? text : "");
 }
 
 static void robot_home_pos(const WsWarehouseCanvas *c, const WsLayout *L, int ridx,
@@ -565,9 +599,13 @@ static void draw_robot_body(cairo_t *cr,
 
     if (rc->state == WS_ROBOT_PICKING) {
         int sidx = find_shelf_vis_idx(c, rc->target_item_id);
-        double sx = x, sy = L->shelf_y + L->shelf_h;
-        if (sidx >= 0) shelf_center(c, L, sidx, &sx, &sy);
-        sy = L->shelf_y + L->shelf_h - 6.0;
+        double sx = x, sy = L->shelf_y + L->shelf_h - 6.0;
+        if (sidx >= 0) {
+            double rx, ry, rw, rh;
+            shelf_rect(c, L, sidx, &rx, &ry, &rw, &rh);
+            sx = rx + rw * 0.5;
+            sy = ry + rh - 6.0;
+        }
 
         double cycle = fmod(ra->arm_phase, 1.0);
         if (cycle < 0.32) {
@@ -700,7 +738,9 @@ static void draw_robot_body(cairo_t *cr,
     /* Robot ID plate */
     char rid_txt[16];
     snprintf(rid_txt, sizeof(rid_txt), "R%d", rc->id);
-    draw_mono(cr, rid_txt, x - 11.0, y + 6.0, 10.5, TRUE, 0.97, 0.99, 0.98, 1.0);
+    /* Stagger vertical offset per robot to avoid label overlap */
+    double rid_lbl_y = (ridx % 2 == 0) ? (y + 6.0) : (y + 12.0);
+    draw_mono(cr, rid_txt, x - 11.0, rid_lbl_y, 10.5, TRUE, 0.97, 0.99, 0.98, 1.0);
 
     /* Mini progress bar embedded on robot footer */
     if (rc->current_order_id > 0) {
@@ -721,19 +761,25 @@ static void draw_robot_body(cairo_t *cr,
         } else {
             snprintf(otag, sizeof(otag), "O#%d %.0f%%", rc->current_order_id, rc->progress_pct);
         }
-        draw_txt_centered(cr, otag, x, y + 34.0, c->expanded ? 9.4 : 9.0, TRUE, ar, ag, ab, 0.98);
+        /* Stagger adjacent active labels vertically & fit width to avoid overlap */
+        double lbl_y = (ridx % 2 == 0) ? (y + 31.0) : (y + 39.5);
+        double max_lbl_y = (c->expanded ? (L->floor_y + 42.0) : (L->floor_y + 39.5));
+        if (lbl_y > max_lbl_y) lbl_y = max_lbl_y;
+        double lbl_max_w = c->expanded ? 64.0 : 46.0;
+        draw_txt_fit_centered(cr, otag, x, lbl_y, lbl_max_w,
+                              c->expanded ? 9.4 : 8.6, 6.2, TRUE, FALSE, ar, ag, ab, 0.98);
         if (c->expanded) {
             draw_txt_centered(cr, waresync_robot_state_to_str(rc->state),
-                              x, y + 45.0, 8.2, TRUE, ar, ag, ab, 0.92);
+                              x, lbl_y + 11.0, 8.2, TRUE, ar, ag, ab, 0.92);
             if (rc->held_summary[0] != '\0') {
                 char hb[64];
                 snprintf(hb, sizeof(hb), (rc->held_count == 1) ? "Box: %s" : "Locks: %s",
                          rc->held_summary);
-                draw_txt_centered(cr, hb, x, y + 55.0, 7.6, FALSE, 0.0, 0.93, 0.39, 0.92);
+                draw_txt_centered(cr, hb, x, lbl_y + 21.0, 7.6, FALSE, 0.0, 0.93, 0.39, 0.92);
             } else if (rc->waiting_item_name[0] != '\0') {
                 char wb[WS_MAX_NAME_LEN + 16];
                 snprintf(wb, sizeof(wb), "Wait: %s", rc->waiting_item_name);
-                draw_txt_centered(cr, wb, x, y + 55.0, 7.6, FALSE, 1.0, 0.78, 0.14, 0.95);
+                draw_txt_centered(cr, wb, x, lbl_y + 21.0, 7.6, FALSE, 1.0, 0.78, 0.14, 0.95);
             }
         }
     } else {
@@ -764,20 +810,10 @@ static void draw_shelves(cairo_t *cr, const WsWarehouseCanvas *c, const WsLayout
     }
 
     int n = c->shelf_count;
-    double gap = 8.0;
-    double sw = (L->shelf_w - gap * (double)(n - 1)) / (double)n;
-    double start = L->shelf_x;
-    if (sw > 96.0) {
-        sw = 96.0;
-        double used = sw * n + gap * (n - 1);
-        start = L->shelf_x + (L->shelf_w - used) * 0.5;
-    }
-
     for (int i = 0; i < n; i++) {
         const WsShelfVis *sv = &c->shelves[i];
-        double sx = start + (double)i * (sw + gap);
-        double sy = L->shelf_y;
-        double sh = L->shelf_h;
+        double sx, sy, sw, sh;
+        shelf_rect(c, L, i, &sx, &sy, &sw, &sh);
         gboolean locked = (sv->lock_holder_robot_id > 0);
         gboolean has_turn = (sv->turn_order_id > 0);
         gboolean low = (sv->available_qty <= sv->low_thresh + 1e-9);
@@ -820,11 +856,11 @@ static void draw_shelves(cairo_t *cr, const WsWarehouseCanvas *c, const WsLayout
         cairo_stroke(cr);
 
         /* Inner shelf planks & stacked crates (shifted down for 2-line header) */
-        double inner_x = sx + 6.0;
-        double inner_w = sw - 12.0;
-        double rack_top = sy + 28.0;
-        double rack_bot = sy + sh - 18.0;
-        double rack_h = fmax(16.0, rack_bot - rack_top);
+        double inner_x = sx + 5.0;
+        double inner_w = fmax(8.0, sw - 10.0);
+        double rack_top = sy + 24.0;
+        double rack_bot = sy + sh - 16.0;
+        double rack_h = fmax(14.0, rack_bot - rack_top);
         int rows = 2;
         int cols = (int)clampd(floor(inner_w / 14.0), 2.0, 5.0);
         double max_crates = (double)(rows * cols);
@@ -867,41 +903,43 @@ static void draw_shelves(cairo_t *cr, const WsWarehouseCanvas *c, const WsLayout
             }
         }
 
-        /* Item Name (2 lines inside rack header so it fits without overlap) */
-        char line1[20] = {0};
-        char line2[20] = {0};
+        /* Item Name (2 lines inside rack header, scaled to fit without clipping) */
+        char line1[WS_MAX_NAME_LEN] = {0};
+        char line2[WS_MAX_NAME_LEN] = {0};
         const char *sp = strchr(sv->name, ' ');
-        double font_sz = c->expanded ? 9.0 : 8.4;
+        double font_sz = c->expanded ? 9.0 : 8.2;
+        double text_max_w = fmax(12.0, sw - 6.0);
 
         if (sp && sp > sv->name && *(sp + 1) != '\0') {
             size_t l1_len = (size_t)(sp - sv->name);
             if (l1_len >= sizeof(line1)) l1_len = sizeof(line1) - 1;
             memcpy(line1, sv->name, l1_len);
             line1[l1_len] = '\0';
+            snprintf(line2, sizeof(line2), "%s", sp + 1);
 
-            snprintf(line2, sizeof(line2), "%.14s%s",
-                     sp + 1, strlen(sp + 1) > 14 ? ".." : "");
-
-            draw_txt_centered(cr, line1, sx + sw * 0.5, sy + 10.5,
-                              font_sz, TRUE, 0.96, 0.98, 0.98, 1.0);
-            draw_txt_centered(cr, line2, sx + sw * 0.5, sy + 20.0,
-                              font_sz, TRUE, 0.96, 0.98, 0.98, 1.0);
+            draw_txt_fit_centered(cr, line1, sx + sw * 0.5, sy + 9.5,
+                                  text_max_w, font_sz, 5.8, TRUE, FALSE,
+                                  0.96, 0.98, 0.98, 1.0);
+            draw_txt_fit_centered(cr, line2, sx + sw * 0.5, sy + 18.5,
+                                  text_max_w, font_sz, 5.8, TRUE, FALSE,
+                                  0.96, 0.98, 0.98, 1.0);
         } else {
-            snprintf(line1, sizeof(line1), "%.12s%s",
-                     sv->name, strlen(sv->name) > 12 ? ".." : "");
-            draw_txt_centered(cr, line1, sx + sw * 0.5, sy + 14.5,
-                              font_sz, TRUE, 0.96, 0.98, 0.98, 1.0);
+            snprintf(line1, sizeof(line1), "%s", sv->name);
+            draw_txt_fit_centered(cr, line1, sx + sw * 0.5, sy + 14.0,
+                                  text_max_w, font_sz, 5.8, TRUE, FALSE,
+                                  0.96, 0.98, 0.98, 1.0);
         }
 
-        /* Available qty footer */
+        /* Available qty footer (centered and scaled so counts like 334/334 never clip) */
         char qbuf[40];
         if (c->expanded) {
             snprintf(qbuf, sizeof(qbuf), "%.0f/%.0f %s", sv->available_qty, sv->total_qty, sv->unit);
         } else {
             snprintf(qbuf, sizeof(qbuf), "%.0f/%.0f", sv->available_qty, sv->total_qty);
         }
-        draw_mono(cr, qbuf, sx + 6.0, sy + sh - 5.0, 8.8, FALSE,
-                  low ? 1.0 : 0.75, low ? 0.75 : 0.84, low ? 0.06 : 0.87, 0.95);
+        draw_txt_fit_centered(cr, qbuf, sx + sw * 0.5, sy + sh - 4.5,
+                              text_max_w, 8.6, 5.8, FALSE, TRUE,
+                              low ? 1.0 : 0.75, low ? 0.75 : 0.84, low ? 0.06 : 0.87, 0.95);
 
         /* Lock Holder / Turn Token / Waiter Pips */
         if (locked) {
@@ -976,12 +1014,19 @@ static void draw_side_docks(cairo_t *cr, const WsWarehouseCanvas *c, const WsLay
             char lbl[72];
             if (mo->has_turn) {
                 snprintf(lbl, sizeof(lbl), "O#%d TURN", mo->id);
-            } else if (mo->aging_boost > 0) {
+            } else if (c->active_algo == WS_ALGO_PRIORITY && mo->aging_boost > 0) {
                 snprintf(lbl, sizeof(lbl), "O#%d P%d+%d", mo->id, mo->prio, mo->aging_boost);
             } else if (c->expanded && mo->item_summary[0]) {
-                snprintf(lbl, sizeof(lbl), "O#%d P%d %.9s", mo->id, mo->prio, mo->item_summary);
-            } else {
+                if (c->active_algo == WS_ALGO_PRIORITY) {
+                    snprintf(lbl, sizeof(lbl), "O#%d P%d %.9s", mo->id, mo->prio, mo->item_summary);
+                } else {
+                    snprintf(lbl, sizeof(lbl), "O#%d %.12s", mo->id, mo->item_summary);
+                }
+            } else if (c->active_algo == WS_ALGO_PRIORITY) {
                 snprintf(lbl, sizeof(lbl), "O#%d  P%d%s", mo->id, mo->prio,
+                         mo->saved_pcb ? " *" : "");
+            } else {
+                snprintf(lbl, sizeof(lbl), "O#%d%s", mo->id,
                          mo->saved_pcb ? " *" : "");
             }
             draw_mono(cr, lbl, L->ready_x + 12.0, ry + 13.0, c->expanded ? 8.4 : 9.0, TRUE,
@@ -1140,12 +1185,12 @@ static void draw_wfg_arrows(cairo_t *cr, const WsWarehouseCanvas *c, const WsLay
         int sidx = find_shelf_vis_idx(c, rc->waiting_item_id);
         if (sidx < 0) continue;
 
-        double sx, sy;
-        shelf_center(c, L, sidx, &sx, &sy);
+        double srx, sry, srw, srh;
+        shelf_rect(c, L, sidx, &srx, &sry, &srw, &srh);
         double x0 = c->robot_anim[i].x;
         double y0 = c->robot_anim[i].y - 14.0;
-        double x1 = sx;
-        double y1 = L->shelf_y + L->shelf_h + 2.0;
+        double x1 = srx + srw * 0.5;
+        double y1 = sry + srh + 2.0;
 
         cairo_set_source_rgba(cr,
                               rc->in_deadlock_cycle ? 1.0 : 1.0,
@@ -1347,17 +1392,16 @@ static gboolean on_tick(gpointer user_data) {
     WsLayout L;
     compute_layout(w, h, &L);
 
-    /* Update smooth robot positions & arm pick phases */
-    double lerp_k = 1.0 - exp(-9.0 * dt);
+    /* Compute deterministic target positions first, then enforce lane separation */
+    double targets_x[WS_MAX_ROBOTS_TRACKED];
+    double targets_y[WS_MAX_ROBOTS_TRACKED];
+    double min_corridor_y = L.path_y + 34.0;
     for (int i = 0; i < c->robot_count; i++) {
         WsRobotCache *rc = &c->robots[i];
-        WsRobotAnim *ra = &c->robot_anim[i];
-
         double tx, ty;
         if (rc->state == WS_ROBOT_PACKING || rc->state == WS_ROBOT_DELIVERING) {
-            tx = L.pack_x - 30.0;
-            ty = L.pack_y + 62.0 + (double)(i % 2) * 60.0;
-            if (ty > L.floor_y) ty = L.floor_y;
+            tx = clampd(L.pack_x - 30.0, L.floor_x0, L.floor_x1);
+            ty = clampd(L.path_y + 38.0 + (double)(i % 3) * 14.0, min_corridor_y, L.floor_y);
         } else if (rc->state == WS_ROBOT_PICKING ||
                    rc->state == WS_ROBOT_MOVING_TO_SHELF ||
                    rc->state == WS_ROBOT_WAITING_RESOURCE ||
@@ -1366,15 +1410,78 @@ static gboolean on_tick(gpointer user_data) {
             if (sidx >= 0) {
                 double sx, sy;
                 shelf_center(c, &L, sidx, &sx, &sy);
-                tx = sx;
-                ty = L.path_y + 38.0 + (double)(i % 2) * 18.0;
-                if (ty > L.floor_y) ty = L.floor_y;
+                tx = clampd(sx, L.floor_x0, L.floor_x1);
+                ty = clampd(L.path_y + 36.0 + (double)(i % 2) * 14.0, min_corridor_y, L.floor_y);
             } else {
                 robot_home_pos(c, &L, i, &tx, &ty);
             }
         } else {
             robot_home_pos(c, &L, i, &tx, &ty);
         }
+        targets_x[i] = tx;
+        targets_y[i] = ty;
+    }
+
+    /* Deterministic horizontal slot separation so active robots never stack near PATHWAY SEM */
+    if (c->robot_count > 1) {
+        int order[WS_MAX_ROBOTS_TRACKED];
+        for (int i = 0; i < c->robot_count; i++) order[i] = i;
+        for (int a = 0; a < c->robot_count - 1; a++) {
+            for (int b = a + 1; b < c->robot_count; b++) {
+                int ia = order[a], ib = order[b];
+                if (targets_x[ib] < targets_x[ia] - 0.5 ||
+                    (fabs(targets_x[ib] - targets_x[ia]) <= 0.5 && c->robots[ib].id < c->robots[ia].id)) {
+                    order[a] = ib;
+                    order[b] = ia;
+                }
+            }
+        }
+        double span = fmax(40.0, L.floor_x1 - L.floor_x0);
+        double max_even = span / (double)(c->robot_count - 1);
+        double min_dx = fmin(c->expanded ? 70.0 : 52.0, max_even);
+        for (int pass = 0; pass < 4; pass++) {
+            for (int k = 1; k < c->robot_count; k++) {
+                int prev = order[k - 1];
+                int curr = order[k];
+                double dx = targets_x[curr] - targets_x[prev];
+                if (dx < min_dx) {
+                    double push = (min_dx - dx) * 0.5;
+                    targets_x[prev] -= push;
+                    targets_x[curr] += push;
+                }
+            }
+            for (int k = 0; k < c->robot_count; k++) {
+                targets_x[order[k]] = clampd(targets_x[order[k]], L.floor_x0, L.floor_x1);
+            }
+        }
+        /* Final guaranteed forward/backward clamp inside bounds */
+        for (int k = 1; k < c->robot_count; k++) {
+            int prev = order[k - 1];
+            int curr = order[k];
+            if (targets_x[curr] < targets_x[prev] + min_dx) {
+                targets_x[curr] = targets_x[prev] + min_dx;
+            }
+        }
+        int last = order[c->robot_count - 1];
+        if (targets_x[last] > L.floor_x1) {
+            targets_x[last] = L.floor_x1;
+            for (int k = c->robot_count - 2; k >= 0; k--) {
+                int curr = order[k];
+                int next = order[k + 1];
+                if (targets_x[curr] > targets_x[next] - min_dx) {
+                    targets_x[curr] = targets_x[next] - min_dx;
+                }
+            }
+        }
+    }
+
+    /* Update smooth robot positions & arm pick phases */
+    double lerp_k = 1.0 - exp(-9.0 * dt);
+    for (int i = 0; i < c->robot_count; i++) {
+        WsRobotCache *rc = &c->robots[i];
+        WsRobotAnim *ra = &c->robot_anim[i];
+        double tx = targets_x[i];
+        double ty = targets_y[i];
 
         if (!ra->initialized) {
             ra->x = tx;
@@ -1462,28 +1569,23 @@ void ws_warehouse_canvas_update_snapshot(WsWarehouseCanvas *c, const WsSnapshot 
         }
     }
 
-    /* Prioritize hot/locked/deadlocked/waiter shelves when > MAX_SHELF_VIS items */
+    /* Display every inventory item in stable order (up to WS_MAX_ITEMS) */
     int sc = 0;
-    for (int pass = 0; pass < 2 && sc < MAX_SHELF_VIS; pass++) {
-        for (int i = 0; i < snap->item_count && sc < MAX_SHELF_VIS; i++) {
-            const WsItem *it = &snap->items[i];
-            gboolean hot = (it->lock_holder_robot_id > 0 || it->turn_order_id > 0 ||
-                            it->queued_waiter_count > 0 || it->in_deadlock_cycle);
-            if ((pass == 0 && !hot) || (pass == 1 && hot)) continue;
-            WsShelfVis *sv = &c->shelves[sc++];
-            sv->item_id = it->id;
-            snprintf(sv->name, WS_MAX_NAME_LEN, "%s", it->name);
-            snprintf(sv->unit, WS_MAX_UNIT_LEN, "%s", it->unit);
-            sv->total_qty = it->total_qty;
-            sv->reserved_qty = it->reserved_qty;
-            sv->available_qty = it->available_qty;
-            sv->low_thresh = it->low_stock_threshold;
-            sv->lock_holder_robot_id = it->lock_holder_robot_id;
-            sv->turn_order_id = it->turn_order_id;
-            sv->queued_waiter_count = it->queued_waiter_count;
-            sv->in_deadlock_cycle = it->in_deadlock_cycle;
-            sv->flash = (it->id >= 0 && it->id < WS_MAX_ITEMS) ? old_flash[it->id] : 0.0;
-        }
+    for (int i = 0; i < snap->item_count && sc < MAX_SHELF_VIS; i++) {
+        const WsItem *it = &snap->items[i];
+        WsShelfVis *sv = &c->shelves[sc++];
+        sv->item_id = it->id;
+        snprintf(sv->name, WS_MAX_NAME_LEN, "%s", it->name);
+        snprintf(sv->unit, WS_MAX_UNIT_LEN, "%s", it->unit);
+        sv->total_qty = it->total_qty;
+        sv->reserved_qty = it->reserved_qty;
+        sv->available_qty = it->available_qty;
+        sv->low_thresh = it->low_stock_threshold;
+        sv->lock_holder_robot_id = it->lock_holder_robot_id;
+        sv->turn_order_id = it->turn_order_id;
+        sv->queued_waiter_count = it->queued_waiter_count;
+        sv->in_deadlock_cycle = it->in_deadlock_cycle;
+        sv->flash = (it->id >= 0 && it->id < WS_MAX_ITEMS) ? old_flash[it->id] : 0.0;
     }
     c->shelf_count = sc;
 
@@ -1615,8 +1717,8 @@ WsWarehouseCanvas *ws_warehouse_canvas_new(void) {
     WsWarehouseCanvas *c = g_new0(WsWarehouseCanvas, 1);
     c->area = gtk_drawing_area_new();
     gtk_widget_set_hexpand(c->area, TRUE);
-    gtk_widget_set_size_request(c->area, 380, 326);
-    gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(c->area), 326);
+    gtk_widget_set_size_request(c->area, 380, 344);
+    gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(c->area), 344);
     gtk_drawing_area_set_draw_func(GTK_DRAWING_AREA(c->area), on_draw, c, NULL);
     c->active = FALSE;
     return c;
@@ -1652,7 +1754,7 @@ void ws_warehouse_canvas_set_expanded(WsWarehouseCanvas *canvas, gboolean expand
     memset(canvas->particles, 0, sizeof(canvas->particles));
     memset(canvas->tags, 0, sizeof(canvas->tags));
     gtk_widget_set_vexpand(canvas->area, expanded);
-    gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(canvas->area), expanded ? 480 : 326);
+    gtk_drawing_area_set_content_height(GTK_DRAWING_AREA(canvas->area), expanded ? 480 : 344);
     gtk_widget_queue_draw(canvas->area);
 }
 
