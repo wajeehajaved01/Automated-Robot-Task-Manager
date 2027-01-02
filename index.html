@@ -1,0 +1,1221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>WareSync — Technical Presentation | OS Final Project</title>
+  <style>
+    :root {
+      --bg-void: #02080d;
+      --bg-stage: #06131c;
+      --bg-panel: #0a1c28;
+      --bg-elevated: #0e2636;
+      --bg-code: #030b11;
+      --border: rgba(94, 185, 235, 0.2);
+      --border-hi: rgba(0, 237, 100, 0.5);
+      --text: #eaf4fa;
+      --text-dim: #8eb0c4;
+      --text-faint: #58788c;
+      --green: #00ed64;
+      --green-bg: rgba(0, 237, 100, 0.12);
+      --cyan: #38bdf8;
+      --cyan-bg: rgba(56, 189, 248, 0.12);
+      --purple: #a78bfa;
+      --purple-bg: rgba(167, 139, 250, 0.13);
+      --amber: #fbbf24;
+      --amber-bg: rgba(251, 191, 36, 0.12);
+      --rose: #fb7185;
+      --rose-bg: rgba(251, 113, 133, 0.13);
+      --sans: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      --mono: "Cascadia Code", "JetBrains Mono", "Fira Code", Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: var(--bg-void);
+      color: var(--text);
+      font-family: var(--sans);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Top Control Bar */
+    .topbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 48px;
+      background: rgba(2, 8, 13, 0.94);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 20px;
+      z-index: 50;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-family: var(--mono);
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.4px;
+    }
+
+    .brand-led {
+      width: 9px; height: 9px;
+      border-radius: 2px;
+      background: var(--green);
+      box-shadow: 0 0 10px var(--green);
+    }
+
+    .presenter-tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--bg-stage);
+      padding: 3px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+    }
+
+    .presenter-tab {
+      background: transparent;
+      border: none;
+      color: var(--text-dim);
+      padding: 4px 10px;
+      border-radius: 5px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .presenter-tab:hover { color: var(--text); }
+    .presenter-tab.active { background: var(--green); color: #021017; font-weight: 700; }
+
+    .controls { display: flex; align-items: center; gap: 8px; }
+
+    .slide-counter {
+      font-family: var(--mono);
+      font-size: 12px;
+      color: var(--text-dim);
+      min-width: 52px;
+      text-align: center;
+    }
+
+    .nav-btn {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 11px;
+      border-radius: 6px;
+      font-family: var(--mono);
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+    .nav-btn:hover:not(:disabled) { border-color: var(--green); background: var(--bg-elevated); }
+    .nav-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    .progress-track {
+      position: fixed;
+      top: 48px; left: 0; right: 0;
+      height: 2px;
+      background: rgba(255, 255, 255, 0.05);
+      z-index: 50;
+    }
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, var(--cyan), var(--green));
+      transition: width 0.25s ease;
+    }
+
+    /* Viewport & Slide Frame */
+    .deck {
+      position: fixed;
+      inset: 50px 0 0 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 24px;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.07), transparent 45%),
+        radial-gradient(circle at 85% 85%, rgba(0, 237, 100, 0.06), transparent 45%),
+        var(--bg-void);
+    }
+
+    .slide {
+      position: absolute;
+      width: min(1240px, 100%);
+      height: min(690px, 100%);
+      background-color: var(--bg-stage);
+      background-image: radial-gradient(rgba(94, 185, 235, 0.12) 1px, transparent 1px);
+      background-size: 24px 24px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      transform: translateY(10px) scale(0.99);
+      pointer-events: none;
+      transition: opacity 0.25s ease, transform 0.25s ease;
+      overflow: hidden;
+    }
+
+    .slide.active {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    /* Slide Header Strip */
+    .slide-hdr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 26px;
+      background: rgba(2, 8, 13, 0.72);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11.5px;
+      flex-shrink: 0;
+    }
+
+    .hdr-path { color: var(--text-dim); letter-spacing: 0.5px; text-transform: uppercase; }
+    .hdr-path span { color: var(--cyan); font-weight: 700; }
+
+    .speaker-pill {
+      padding: 3px 10px;
+      border-radius: 4px;
+      font-weight: 700;
+      font-size: 11px;
+      border: 1px solid;
+    }
+    .sp-1 { background: var(--purple-bg); color: var(--purple); border-color: rgba(167, 139, 250, 0.4); }
+    .sp-2 { background: var(--green-bg); color: var(--green); border-color: rgba(0, 237, 100, 0.4); }
+    .sp-3 { background: var(--cyan-bg); color: var(--cyan); border-color: rgba(56, 189, 248, 0.4); }
+    .sp-4 { background: var(--amber-bg); color: var(--amber); border-color: rgba(251, 191, 36, 0.4); }
+
+    /* Slide Body */
+    .slide-body {
+      flex: 1;
+      padding: 20px 28px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 14px;
+      overflow-y: auto;
+    }
+
+    /* Slide Footer Strip */
+    .slide-ftr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 7px 26px;
+      background: rgba(2, 8, 13, 0.75);
+      border-top: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--text-faint);
+      flex-shrink: 0;
+    }
+
+    h1 {
+      font-size: clamp(28px, 3.4vw, 42px);
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.12;
+    }
+
+    h2 {
+      font-size: clamp(20px, 2.2vw, 27px);
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      line-height: 1.18;
+    }
+
+    .lead {
+      font-size: 14px;
+      color: var(--text-dim);
+      line-height: 1.48;
+      max-width: 920px;
+    }
+
+    .grad {
+      background: linear-gradient(95deg, #ffffff 15%, var(--cyan) 60%, var(--green) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Grids */
+    .g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+    .g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+    .g4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .g-60-40 { display: grid; grid-template-columns: 1.28fr 1fr; gap: 14px; align-items: stretch; }
+    .g-40-60 { display: grid; grid-template-columns: 1fr 1.28fr; gap: 14px; align-items: stretch; }
+
+    /* Technical Panels */
+    .panel {
+      background: rgba(10, 28, 40, 0.92);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .panel-green { border-left: 3px solid var(--green); }
+    .panel-cyan { border-left: 3px solid var(--cyan); }
+    .panel-purple { border-left: 3px solid var(--purple); }
+    .panel-amber { border-left: 3px solid var(--amber); }
+    .panel-rose { border-left: 3px solid var(--rose); }
+
+    .panel-title {
+      font-family: var(--mono);
+      font-size: 12.5px;
+      font-weight: 700;
+      color: var(--text);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .panel ul { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+    .panel li, .panel p { font-size: 13px; color: var(--text-dim); line-height: 1.45; }
+    .panel li::before { content: "› "; color: var(--green); font-weight: 800; font-family: var(--mono); }
+    .panel strong { color: var(--text); }
+
+    code {
+      font-family: var(--mono);
+      font-size: 0.86em;
+      background: rgba(56, 189, 248, 0.13);
+      color: #8ee2ff;
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .code-box {
+      font-family: var(--mono);
+      font-size: 11.8px;
+      line-height: 1.48;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      color: #cfe8f6;
+      white-space: pre;
+      overflow-x: auto;
+    }
+    .kw { color: #ff7b72; }
+    .tp { color: #79c0ff; }
+    .cm { color: #6a8a9c; }
+    .st { color: #a5d6ff; }
+    .nm { color: var(--green); }
+
+    /* Metric Strip */
+    .kpi-strip { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .kpi {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 10px 12px;
+    }
+    .kpi-val { font-family: var(--mono); font-size: 18px; font-weight: 800; color: var(--green); }
+    .kpi-lbl { font-size: 11.5px; color: var(--text-dim); margin-top: 2px; }
+
+    /* Screenshots */
+    .shot {
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      cursor: zoom-in;
+      transition: border-color 0.15s ease, transform 0.15s ease;
+    }
+    .shot:hover { border-color: var(--green); transform: translateY(-1px); }
+    .shot img {
+      width: 100%;
+      height: 100%;
+      max-height: 245px;
+      object-fit: contain;
+      border-radius: 5px;
+      background: #01080c;
+    }
+    .shot-sm img { max-height: 175px; }
+    .shot-cap {
+      font-family: var(--mono);
+      font-size: 10.5px;
+      color: var(--text-dim);
+      display: flex;
+      justify-content: space-between;
+      padding: 0 4px;
+    }
+
+    /* Tables */
+    .tbl-wrap {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+      background: var(--bg-panel);
+    }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th {
+      background: var(--bg-code);
+      color: var(--cyan);
+      font-family: var(--mono);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+    }
+    td {
+      padding: 10px 12px;
+      font-size: 12.5px;
+      color: var(--text-dim);
+      border-bottom: 1px solid rgba(94, 185, 235, 0.1);
+      vertical-align: top;
+      line-height: 1.42;
+    }
+    tr:last-child td { border-bottom: none; }
+    .td-mono { font-family: var(--mono); font-weight: 700; white-space: nowrap; }
+    .td-name { font-weight: 700; color: var(--text); white-space: nowrap; }
+    .leader-tag {
+      font-family: var(--mono);
+      font-size: 9.5px;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: var(--purple-bg);
+      color: var(--purple);
+      border: 1px solid rgba(167, 139, 250, 0.45);
+      margin-left: 5px;
+    }
+
+    /* Pipeline Diagram */
+    .pipe {
+      display: flex;
+      align-items: stretch;
+      gap: 8px;
+    }
+    .pipe-node {
+      flex: 1;
+      background: var(--bg-code);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .pipe-node strong { font-family: var(--mono); font-size: 12px; color: var(--cyan); }
+    .pipe-node span { font-size: 11.5px; color: var(--text-dim); line-height: 1.35; }
+    .pipe-arr { display: flex; align-items: center; font-family: var(--mono); font-weight: 800; color: var(--green); font-size: 16px; }
+
+    /* Gantt / RR Slice Visual */
+    .gantt {
+      display: flex;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+      font-family: var(--mono);
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .g-seg { padding: 8px 6px; text-align: center; border-right: 1px solid rgba(0,0,0,0.4); }
+    .g-seg:last-child { border-right: none; }
+
+    /* Overview & Lightbox Modals */
+    .modal-bg {
+      position: fixed;
+      inset: 50px 0 0 0;
+      background: rgba(2, 8, 13, 0.94);
+      backdrop-filter: blur(10px);
+      z-index: 80;
+      padding: 24px 36px;
+      overflow-y: auto;
+      display: none;
+    }
+    .modal-bg.open { display: block; }
+    .ov-grid {
+      max-width: 1240px;
+      margin: 14px auto 0;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 12px;
+    }
+    .ov-card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      cursor: pointer;
+    }
+    .ov-card:hover, .ov-card.current { border-color: var(--green); }
+
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.9);
+      z-index: 100;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      cursor: zoom-out;
+    }
+    .lightbox.open { display: flex; }
+    .lightbox img { max-width: 95%; max-height: 90%; border-radius: 8px; border: 1px solid var(--border-hi); }
+
+    @media (max-width: 950px) {
+      .presenter-tabs { display: none; }
+      .g2, .g3, .g4, .g-60-40, .g-40-60, .kpi-strip { grid-template-columns: 1fr; }
+      .pipe { flex-direction: column; }
+      .pipe-arr { justify-content: center; transform: rotate(90deg); }
+    }
+
+    @media print {
+      .topbar, .progress-track, .modal-bg, .lightbox { display: none !important; }
+      body { overflow: visible; background: var(--bg-stage); }
+      .deck { position: static; padding: 0; }
+      .slide {
+        position: relative; width: 100%; height: 100vh;
+        opacity: 1 !important; transform: none !important;
+        page-break-after: always; border-radius: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-led"></span>
+      <span>WARESYNC // OS FINAL PROJECT</span>
+    </div>
+
+    <div class="presenter-tabs" id="presenterTabs">
+      <button class="presenter-tab" data-start="0">1. Shah Meer (1–3)</button>
+      <button class="presenter-tab" data-start="3">2. Wajeeha (4–6)</button>
+      <button class="presenter-tab" data-start="6">3. Fahad Ali (7–9)</button>
+      <button class="presenter-tab" data-start="9">4. M. Haris (10–12)</button>
+    </div>
+
+    <div class="controls">
+      <button class="nav-btn" id="overviewBtn">Grid [G]</button>
+      <button class="nav-btn" id="prevBtn">← Prev</button>
+      <span class="slide-counter" id="slideCounter">01 / 12</span>
+      <button class="nav-btn" id="nextBtn">Next →</button>
+    </div>
+  </header>
+
+  <div class="progress-track">
+    <div class="progress-fill" id="progressFill" style="width: 8.33%;"></div>
+  </div>
+
+  <main class="deck">
+
+    <!-- ==================== SLIDE 1: SHAH MEER (LEADER) ==================== -->
+    <section class="slide active" data-speaker="1" data-title="System Overview & Architecture">
+      <div class="slide-hdr">
+        <div class="hdr-path">01 // <span>SYSTEM OVERVIEW</span> &amp; OS ARCHITECTURE</div>
+        <div class="speaker-pill sp-1">SHAH MEER (2024-CS-623)</div>
+      </div>
+      <div class="slide-body">
+        <div class="g-60-40">
+          <div style="display: flex; flex-direction: column; justify-content: center; gap: 12px;">
+            <h1 class="grad">WareSync: Automated Robot Task Manager</h1>
+            <p class="lead">
+              A multi-threaded <strong>C11</strong> Operating Systems engine &amp; simulator for <strong>Ubuntu Linux</strong>. Models autonomous warehouse robots using real POSIX threads, mutexes, counting semaphores, Unix IPC, CPU scheduling, PCB context switching, and Wait-For Graph deadlock recovery.
+            </p>
+            <div class="kpi-strip">
+              <div class="kpi"><div class="kpi-val">2–32</div><div class="kpi-lbl">Robot pthreads</div></div>
+              <div class="kpi"><div class="kpi-val">4 Algos</div><div class="kpi-lbl">FCFS/SJF/PRIO/RR</div></div>
+              <div class="kpi"><div class="kpi-val">2–16</div><div class="kpi-lbl">sem_t Bay Slots</div></div>
+              <div class="kpi"><div class="kpi-val">12/12</div><div class="kpi-lbl">OS Tests Passing</div></div>
+            </div>
+            <div class="panel panel-purple">
+              <div class="panel-title">Project Team (Equal 25% Ownership)</div>
+              <p><strong>Shah Meer (2024-CS-623)</strong> · Wajeeha Javed (2024-CS-601) · Fahad Ali (2024-CS-645) · Muhammad Haris (2024-CS-613)</p>
+            </div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 10px; justify-content: center;">
+            <div class="shot" data-full="screenshots/orders-scheduling.png">
+              <img src="screenshots/orders-scheduling.png" alt="WareSync Live Simulator" />
+              <div class="shot-cap"><span>screenshots/orders-scheduling.png</span><span>Click to zoom</span></div>
+            </div>
+            <div class="shot shot-sm" data-full="screenshots/welcome.png">
+              <img src="screenshots/welcome.png" alt="WareSync Welcome Screen" />
+              <div class="shot-cap"><span>screenshots/welcome.png</span><span>Click to zoom</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-ftr">
+        <span>Target: Ubuntu Linux (GCC -std=c11 -Wall -Wextra -Werror)</span>
+        <span>Slide 1 of 12 · Shah Meer (1/3)</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 2: SHAH MEER (LEADER) ==================== -->
+    <section class="slide" data-speaker="1" data-title="Equal 4-Member Work Division Table">
+      <div class="slide-hdr">
+        <div class="hdr-path">02 // <span>TEAM WORK DIVISION</span> &amp; MODULE OWNERSHIP</div>
+        <div class="speaker-pill sp-1">SHAH MEER (2024-CS-623)</div>
+      </div>
+      <div class="slide-body">
+        <h2>Equal 4-Member Technical Work Division (25% Each)</h2>
+        <p class="lead">Each member implemented and owns distinct OS kernel primitives, source files, and 3 presentation slides.</p>
+
+        <div class="tbl-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Regd. No.</th>
+                <th>Member</th>
+                <th>OS Concepts &amp; Technical Modules Implemented (25% Each)</th>
+                <th>Source Files</th>
+                <th>Slides</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="td-mono" style="color: var(--purple);">2024-CS-623</td>
+                <td class="td-name">Shah Meer</td>
+                <td><strong>Deadlock Safety &amp; GTK4/Cairo Visualizer:</strong> Deadlock Prevention (atomic upfront reserve, 1-box-lock, turn-token handoff), Wait-For Graph (WFG) DFS cycle detection &amp; victim recovery, and real-time GTK4/Cairo 4-column pipeline UI.</td>
+                <td><code>resource_mgr.c</code><br/><code>src/ui/*.c</code></td>
+                <td class="td-mono">1–3</td>
+              </tr>
+              <tr>
+                <td class="td-mono" style="color: var(--green);">2024-CS-601</td>
+                <td class="td-name">Wajeeha Javed</td>
+                <td><strong>Concurrency &amp; Synchronization Core:</strong> System threading architecture, <code>pthread_t</code> robot worker pool (2–32), per-item <code>pthread_mutex_t</code> lock pool, counting <code>sem_t</code> (Pathway &amp; Packing 2–16), &amp; non-blocking <code>sem_trywait()</code> defer.</td>
+                <td><code>engine.c</code><br/><code>waresync.h</code></td>
+                <td class="td-mono">4–6</td>
+              </tr>
+              <tr>
+                <td class="td-mono" style="color: var(--cyan);">2024-CS-645</td>
+                <td class="td-name">Fahad Ali</td>
+                <td><strong>CPU Scheduling &amp; PCB Engine:</strong> FCFS, SJF, Priority + Sim-Time Aging, Round Robin (<code>50–2000 ms</code> whole-unit preemption), Ready Queue dispatch, <code>WsPCB</code> context save/restore, &amp; RR reservation atomicity.</td>
+                <td><code>scheduler.c</code><br/><code>engine.c</code></td>
+                <td class="td-mono">7–9</td>
+              </tr>
+              <tr>
+                <td class="td-mono" style="color: var(--amber);">2024-CS-613</td>
+                <td class="td-name">Muhammad Haris</td>
+                <td><strong>IPC, DSA, Persistence &amp; Ubuntu CLI:</strong> <code>fork()</code>+<code>pipe()</code> IPC order generator, dynamic hash table (auto-rehash), O(1) 512-slot ring buffer, atomic <code>.txt</code> persistence, Ubuntu Terminal CLI &amp; 12-suite OS verification.</td>
+                <td><code>warehouse.c</code><br/><code>main_cli.c</code><br/><code>test_waresync.c</code></td>
+                <td class="td-mono">10–12</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="slide-ftr">
+        <span>OS Guidelines Compliance: Individual Ownership + Working Ubuntu Implementation</span>
+        <span>Slide 2 of 12 · Shah Meer (2/3)</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 3: SHAH MEER (LEADER) ==================== -->
+    <section class="slide" data-speaker="1" data-title="Deadlock Handling & WFG Recovery">
+      <div class="slide-hdr">
+        <div class="hdr-path">03 // <span>DEADLOCK HANDLING</span> &amp; WAIT-FOR GRAPH (resource_mgr.c)</div>
+        <div class="speaker-pill sp-1">SHAH MEER (2024-CS-623)</div>
+      </div>
+      <div class="slide-body">
+        <h2>Deadlock Prevention vs. Wait-For Graph Detection &amp; Recovery</h2>
+        <div class="g-60-40">
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <div class="panel panel-green">
+              <div class="panel-title">Mode A: Deadlock Prevention ON <span>Default</span></div>
+              <ul>
+                <li><strong>Atomic Upfront Reserve:</strong> Multi-item orders validate &amp; reserve all required stock atomically before picking starts.</li>
+                <li><strong>1-Box-Lock Max:</strong> A robot never holds one shelf mutex while blocking on another—eliminating Hold-and-Wait / Circular Wait.</li>
+                <li><strong>Verified:</strong> 50 high-contention inverted multi-item orders → <strong>0 deadlocks</strong>.</li>
+              </ul>
+            </div>
+            <div class="panel panel-rose">
+              <div class="panel-title">Mode B: Prevention OFF → WFG Cycle &amp; Recovery</div>
+              <ul>
+                <li><strong>Wait-For Graph (WFG):</strong> Builds directed edges <code>Robot_A → holds(Item) → waits(Robot_B)</code> and runs DFS cycle detection.</li>
+                <li><strong>Recovery:</strong> Halts cycle, displays exact chain (e.g. <code>R1 (Sugar→Rice) → R2 (Rice→Sugar)</code>), and preempts a victim order to release locks.</li>
+              </ul>
+            </div>
+            <div class="code-box"><span class="cm">/* resource_mgr.c — WFG DFS Cycle Detection */</span>
+<span class="tp">WsStatus</span> ws_detect_deadlock(<span class="tp">WsWarehouse</span> *w, <span class="tp">char</span> *cycle_out);
+<span class="cm">// Output: "R1 (holds Sugar -> waits Rice) -> R2 (holds Rice -> waits Sugar)"</span></div>
+          </div>
+
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <div class="shot" data-full="screenshots/selection-hover.png">
+              <img src="screenshots/selection-hover.png" alt="Live Robots Picking with Mutex Locks and Semaphores" />
+              <div class="shot-cap"><span>Live Picking: PATH SEM 2/2, Box Locks &amp; PCB</span><span>Click to zoom</span></div>
+            </div>
+            <div class="shot shot-sm" data-full="screenshots/warehouse-selection.png">
+              <img src="screenshots/warehouse-selection.png" alt="Warehouse Selection Screen" />
+              <div class="shot-cap"><span>screenshots/warehouse-selection.png</span><span>Click to zoom</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-ftr">
+        <span>Files: src/resource_mgr.c, src/ui/warehouse_canvas.c, src/ui/workspace.c</span>
+        <span>Slide 3 of 12 · Shah Meer (3/3)</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 4: WAJEEHA JAVED ==================== -->
+    <section class="slide" data-speaker="2" data-title="Threading Architecture & Pthreads">
+      <div class="slide-hdr">
+        <div class="hdr-path">04 // <span>CONCURRENCY ARCHITECTURE</span> &amp; POSIX THREADS</div>
+        <div class="speaker-pill sp-2">WAJEEHA JAVED (2024-CS-601)</div>
+      </div>
+      <div class="slide-body">
+        <h2>Multi-Threaded Architecture &amp; Worker Pool (<code>engine.c</code>)</h2>
+        <p class="lead">Decoupled core library (<code>libwaresync.a</code>) running 2–32 concurrent robot threads feeding a lock-safe snapshot API.</p>
+
+        <div class="pipe">
+          <div class="pipe-node">
+            <strong>1. IPC / CLI / UI</strong>
+            <span>Orders enter via <code>fork()+pipe()</code> or manual intake</span>
+          </div>
+          <div class="pipe-arr">→</div>
+          <div class="pipe-node">
+            <strong>2. Ready Queue</strong>
+            <span>Protected by <code>state_mutex</code>; ordered by scheduler</span>
+          </div>
+          <div class="pipe-arr">→</div>
+          <div class="pipe-node">
+            <strong>3. Robot pthreads</strong>
+            <span><code>pthread_t[2..32]</code> pull PCBs &amp; execute lines</span>
+          </div>
+          <div class="pipe-arr">→</div>
+          <div class="pipe-node">
+            <strong>4. Mutex &amp; sem_t</strong>
+            <span>Shelf locks + Pathway &amp; Packing bays</span>
+          </div>
+          <div class="pipe-arr">→</div>
+          <div class="pipe-node">
+            <strong>5. WsSnapshot</strong>
+            <span>Thread-safe copy read by CLI &amp; GTK4 UI</span>
+          </div>
+        </div>
+
+        <div class="g2">
+          <div class="panel panel-green">
+            <div class="panel-title">Why POSIX Threads (<code>pthread_t</code>)?</div>
+            <ul>
+              <li><strong>Where Used:</strong> Every robot is spawned via <code>pthread_create()</code> on simulation start and joined cleanly on stop.</li>
+              <li><strong>Problem Solved:</strong> Allows multiple robots to pick, pack, and deliver simultaneously without blocking the UI or other robots.</li>
+            </ul>
+          </div>
+          <div class="panel panel-cyan">
+            <div class="panel-title">Thread-Safe Snapshot Isolation</div>
+            <ul>
+              <li>UI/CLI never dereference live robot/queue pointers directly.</li>
+              <li><code>waresync_get_snapshot()</code> copies atomic state under <code>state_mutex</code> in microseconds, preventing torn reads.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-ftr">
+        <span>Files: src/engine.c, include/waresync.h, include/ws_internal.h</span>
+        <span>Slide 4 of 12 · Wajeeha Javed (1/3)</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 5: WAJEEHA JAVED ==================== -->
+    <section class="slide" data-speaker="2" data-title="Mutexes & Counting Semaphores">
+      <div class="slide-hdr">
+        <div class="hdr-path">05 // <span>MUTEXES</span> &amp; COUNTING SEMAPHORES (sem_t)</div>
+        <div class="speaker-pill sp-2">WAJEEHA JAVED (2024-CS-601)</div>
+      </div>
+      <div class="slide-body">
+        <h2>Per-Item Mutexes &amp; Configurable Counting Semaphores</h2>
+        <div class="g-60-40">
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <div class="panel panel-cyan">
+              <div class="panel-title">Per-Item <code>pthread_mutex_t</code> Pool</div>
+              <ul>
+                <li><strong>Where:</strong> Fixed-address <code>WsItemLock</code> array (up to 64 items).</li>
+                <li><strong>Problem Solved:</strong> Eliminates stock overselling race conditions when two robots request the same item (e.g. 10 kg Rice vs 8 kg + 4 kg).</li>
+              </ul>
+            </div>
+            <div class="panel panel-green">
+              <div class="panel-title">Pathway &amp; Packing <code>sem_t</code> (2–16 Slots)</div>
+              <ul>
+                <li><strong>Pathway Semaphore:</strong> Bounds how many robots can traverse warehouse aisles simultaneously.</li>
+                <li><strong>Packing Semaphore:</strong> Bounds concurrent packing-bay usage. Both capacities are user-configurable (<code>2–16</code>).</li>
+              </ul>
+            </div>
+            <div class="code-box"><span class="tp">sem_t</span> pathway_sem;   <span class="cm">// Initialized to pathway_cap (2..16)</span>
+<span class="tp">sem_t</span> packing_sem;   <span class="cm">// Initialized to packing_cap (2..16)</span>
+<span class="tp">pthread_mutex_t</span> mutex; <span class="cm">// Per-shelf lock in WsItemLock</span></div>
+          </div>
+
+          <div class="shot" data-full="screenshots/dialog-create.png">
+            <img src="screenshots/dialog-create.png" alt="Create Warehouse Dialog with Semaphore and Robot Config" style="max-height: 410px;" />
+            <div class="shot-cap"><span>screenshots/dialog-create.png — Robots, Algo &amp; sem_t Capacities</span><span>Click to zoom</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-ftr">
+        <span>Verified by Test 2 (Mutex Oversell) &amp; Test 11 (Counting Semaphores)</span>
+        <span>Slide 5 of 12 · Wajeeha Javed (2/3)</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 6: WAJEEHA JAVED ==================== -->
+    <section class="slide" data-speaker="2" data-title="Non-Blocking Defer & Turn-Token">
+      <div class="slide-hdr">
+        <div class="hdr-path">06 // <span>NON-BLOCKING DEFER</span> &amp; TURN-TOKEN SIGNALING</div>
+        <div class="speaker-pill sp-2">WAJEEHA JAVED (2024-CS-601)</div>
+      </div>
+      <div class="slide-body">
+        <h2>Non-Blocking <code>sem_trywait()</code> Defer &amp; Turn-Token Handoff</h2>
+        <p class="lead">Blocking inside a worker thread on a full semaphore stalls the robot; non-blocking deferral keeps all threads productive.</p>
+
+        <div class="g2">
+          <div class="panel panel-amber">
+            <div class="panel-title">Non-Blocking Semaphore Deferral</div>
+            <ul>
+              <li>Robot calls <code>sem_trywait(&amp;pathway_sem)</code> / <code>sem_trywait(&amp;packing_sem)</code>.</li>
+              <li>If <code>EAGAIN</code> (all slots occupied), the robot does <strong>not</strong> sleep on the semaphore.</li>
+              <li>Instead, the order PCB is parked in <code>WS_PROC_WAITING</code>, freeing the robot thread to dispatch other ready orders.</li>
+            </ul>
+          </div>
+
+          <div class="panel panel-green">
+            <div class="panel-title">Mutex Unlock + Turn-Token Lease</div>
+            <ul>
+              <li>When an item mutex unlocks, the engine pops the oldest waiting order and assigns <code>item-&gt;turn_order_id</code>.</li>
+              <li>A <code>3.0s</code> turn lease (<code>WS_WAIT_TURN_LEASE_SEC</code>) prevents lock-starvation by letting the woken order acquire the shelf first.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="code-box"><span class="kw">if</span> (sem_trywait(&amp;w-&gt;pathway_sem) != <span class="nm">0</span>) {
+    order-&gt;pcb.state = WS_PROC_WAITING;      <span class="cm">// Park PCB without stalling worker thread</span>
+    ws_defer_waiting_order(w, order);
+    <span class="kw">return</span> WS_DEFER_RESOURCE_BUSY;
+}</div>
+      </div>
+      <div class="slide-ftr">
+        <span>Zero Busy-Waiting · Fair Turn-Token Wakeup</span>
+        <span>Slide 6 of 12 · Wajeeha Javed (3/3)</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 7: MUHAMMAD HARIS ==================== -->
+    <section class="slide" data-speaker="3" data-title="CPU Scheduling Policies">
+      <div class="slide-hdr">
+        <div class="hdr-path">07 // <span>CPU SCHEDULING</span> (src/scheduler.c)</div>
+        <div class="speaker-pill sp-3">FAHAD ALI (2024-CS-645)</div>
+      </div>
+      <div class="slide-body">
+        <h2>4 Switchable CPU Scheduling Policies</h2>
+        <div class="g2">
+          <div class="panel panel-cyan">
+            <div class="panel-title">FCFS &amp; Shortest Job First (SJF)</div>
+            <ul>
+              <li><strong>FCFS:</strong> Dispatches strictly by arrival order (FIFO). Zero starvation, predictable baseline.</li>
+              <li><strong>SJF:</strong> Dispatches the order with minimum remaining unit workload, minimizing average waiting &amp; turnaround time.</li>
+            </ul>
+          </div>
+          <div class="panel panel-green">
+            <div class="panel-title">Priority + Sim-Time Aging</div>
+            <ul>
+              <li><strong>Priority (1–10):</strong> Dispatches highest-priority orders first.</li>
+              <li><strong>Aging:</strong> Increments effective priority over <em>simulation time</em> so low-priority orders never starve.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="panel panel-amber">
+          <div class="panel-title">Round Robin (RR) — Whole-Unit Preemption (50–2000 ms, Default 500 ms)</div>
+          <p>At minimum robot pick rate (<code>2.0 unit/s</code>), a <code>500 ms</code> slice completes at least <code>1.0</code> whole unit before preempting:</p>
+          <div class="gantt">
+            <div class="g-seg" style="flex:1; background: rgba(56,189,248,0.22); color: var(--cyan);">Order #1 (500ms · 1u)</div>
+            <div class="g-seg" style="flex:1; background: rgba(0,237,100,0.22); color: var(--green);">Order #2 (500ms · 1u)</div>
+            <div class="g-seg" style="flex:1; background: rgba(167,139,250,0.22); color: var(--purple);">Order #3 (500ms · 1u)</div>
+            <div class="g-seg" style="flex:1; background: rgba(56,189,248,0.22); color: var(--cyan);">Order #1 Resumed</div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-ftr">
+        <span>Files: src/scheduler.c · Live-switchable via CLI &amp; Config Dialog</span>
+        <span>Slide 7 of 12 · Fahad Ali (1/3)</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 8: MUHAMMAD HARIS ==================== -->
+    <section class="slide" data-speaker="3" data-title="PCB Lifecycle & Context Switching">
+      <div class="slide-hdr">
+        <div class="hdr-path">08 // <span>PROCESS CONTROL BLOCK</span> (WsPCB) &amp; CONTEXT SWITCH</div>
+        <div class="speaker-pill sp-3">FAHAD ALI (2024-CS-645)</div>
+      </div>
+      <div class="slide-body">
+        <h2>PCB State Machine &amp; Context Save / Restore</h2>
+
+        <div class="pipe">
+          <div class="pipe-node" style="border-color: rgba(56,189,248,0.45);">
+            <strong>NEW → READY</strong>
+            <span>Enqueued in Ready Queue with PID &amp; Priority</span>
+          </div>
+          <div class="pipe-arr">→</div>
+          <div class="pipe-node" style="border-color: rgba(0,237,100,0.45);">
+            <strong>RUNNING</strong>
+            <span>Robot executes line <code>pc</code>; <code>quantum_used_ms</code> ticks</span>
+          </div>
+          <div class="pipe-arr">⇄</div>
+          <div class="pipe-node" style="border-color: rgba(251,191,36,0.45);">
+            <strong>WAITING</strong>
+            <span>Parked on busy mutex or full <code>sem_t</code></span>
+          </div>
+          <div class="pipe-arr">→</div>
+          <div class="pipe-node" style="border-color: rgba(167,139,250,0.45);">
+            <strong>TERMINATED</strong>
+            <span>Completed &amp; logged to history</span>
+          </div>
+        </div>
+
+        <div class="g2">
+          <div class="code-box"><span class="kw">typedef struct</span> {
+    <span class="tp">int</span> pid;                 <span class="cm">// Canonical Order ID</span>
+    <span class="tp">WsProcState</span> state;       <span class="cm">// NEW, READY, RUNNING, WAITING, TERMINATED</span>
+    <span class="tp">int</span> pc;                  <span class="cm">// Program Counter (current order line)</span>
+    <span class="tp">double</span> quantum_used_ms;  <span class="cm">// Elapsed RR slice</span>
+    <span class="tp">int</span> quantum_limit_ms;    <span class="cm">// Configured quantum (50..2000 ms)</span>
+    <span class="tp">double</span> cpu_time_ms;      <span class="cm">// Total execution time</span>
+    <span class="tp">int</span> context_switches;    <span class="cm">// Save/restore counter</span>
+} <span class="tp">WsPCB</span>;</div>
+
+          <div class="panel panel-cyan">
+            <div class="panel-title">Context Switch Invariant</div>
+            <ul>
+              <li>On RR quantum expiry, the robot saves <code>pc</code>, remaining line quantity, and increments <code>context_switches</code>.</li>
+              <li>Any available robot can resume that PCB from its exact saved <code>pc</code> without re-picking completed units.</li>
+              <li>Displayed live in the UI PCB Inspector &amp; Quantum Slice Bars.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+      <div class="slide-ftr">
+        <span>Verified by Test 10 (PCB Lifecycle, PC &amp; Context Save/Restore)</span>
+        <span>Slide 8 of 12 · Fahad Ali (2/3)</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 9: MUHAMMAD HARIS ==================== -->
+    <section class="slide" data-speaker="3" data-title="Sim-Time Clock, Aging & RR Atomicity">
+      <div class="slide-hdr">
+        <div class="hdr-path">09 // <span>SIMULATION CLOCK</span>, AGING FREEZE &amp; RR ATOMICITY</div>
+        <div class="speaker-pill sp-3">FAHAD ALI (2024-CS-645)</div>
+      </div>
+      <div class="slide-body">
+        <h2>Simulation Clock Scaling &amp; Preemption Safety</h2>
+        <p class="lead">Ensuring deterministic scheduling behavior across speed changes (<code>0.25x–8.0x</code>), pauses, and Round Robin preemptions.</p>
+
+        <div class="g3">
+          <div class="panel panel-cyan">
+            <div class="panel-title">Sim-Time Aging Freeze</div>
+            <ul>
+              <li>Priority aging uses accumulated <code>sim_time_sec</code> instead of wall-clock time.</li>
+              <li>When paused, <code>sim_time_sec</code> halts—waiting orders do not age artificially.</li>
+            </ul>
+          </div>
+          <div class="panel panel-green">
+            <div class="panel-title">Speed Clamping (0.25x–8x)</div>
+            <ul>
+              <li>Robot pick rates scale proportionally with <code>sim_speed</code>.</li>
+              <li>Step delta clamping prevents overshooting unit boundaries at <code>8x</code> speed.</li>
+            </ul>
+          </div>
+          <div class="panel panel-amber">
+            <div class="panel-title">RR Reservation Atomicity</div>
+            <ul>
+              <li>Reserved stock remains bound to the PCB across RR preemptions.</li>
+              <li>Other concurrent orders cannot steal reserved inventory while a PCB waits in Ready Queue.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="code-box"><span class="cm">// Test 12 Verified: Pausing freezes aging; preempted RR order keeps reserved stock</span>
+<span class="tp">double</span> waresync_effective_pick_rate(<span class="kw">const</span> <span class="tp">WsRobot</span> *r, <span class="tp">double</span> sim_speed);</div>
+      </div>
+      <div class="slide-ftr">
+        <span>Verified by Test 5 (8x Speed), Test 7 (RR Preemption) &amp; Test 12 (Aging/Atomicity)</span>
+        <span>Slide 9 of 12 · Fahad Ali (3/3)</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 10: FAHAD ALI ==================== -->
+    <section class="slide" data-speaker="4" data-title="IPC, DSA & Atomic Persistence">
+      <div class="slide-hdr">
+        <div class="hdr-path">10 // <span>UNIX IPC</span>, O(1) DATA STRUCTURES &amp; PERSISTENCE</div>
+        <div class="speaker-pill sp-4">MUHAMMAD HARIS (2024-CS-613)</div>
+      </div>
+      <div class="slide-body">
+        <h2><code>fork()</code>+<code>pipe()</code> IPC, Hash/Ring DSA &amp; Atomic <code>.txt</code> I/O</h2>
+        <div class="g-60-40">
+          <div style="display: flex; flex-direction: column; gap: 10px;">
+            <div class="panel panel-amber">
+              <div class="panel-title">Unix IPC: <code>fork()</code> + <code>pipe()</code> Generator</div>
+              <ul>
+                <li><strong>Where:</strong> Spawns a child process via <code>fork()</code> that writes randomized order streams over an OS <code>pipe()</code> to the parent engine.</li>
+                <li><strong>Problem Solved:</strong> True multi-process producer-consumer separation.</li>
+              </ul>
+            </div>
+            <div class="panel panel-cyan">
+              <div class="panel-title">O(1) Hash Table &amp; 512-Slot Ring Buffer</div>
+              <ul>
+                <li><strong>Dynamic Hash Table:</strong> Maps item names → <code>item_id</code> in <code>O(1)</code> with automatic heap rehashing.</li>
+                <li><strong>Bitmask Ring Buffer:</strong> Trace log wraps in <code>O(1)</code> via <code>seq &amp; 511</code> (<code>WS_TRACE_LOG_MASK</code>).</li>
+              </ul>
+            </div>
+            <div class="panel panel-green">
+              <div class="panel-title">Atomic <code>.txt</code> Persistence</div>
+              <ul>
+                <li>Writes to temp file and atomically replaces warehouse <code>.txt</code> + isolated per-warehouse activity log files.</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="shot" data-full="screenshots/selection-hover.png">
+            <img src="screenshots/selection-hover.png" alt="Live Inventory Locks, IPC Batch & Event Trace" style="max-height: 390px;" />
+            <div class="shot-cap"><span>Live Inventory Locks, Random Batch &amp; Events 25 Trace</span><span>Click to zoom</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-ftr">
+        <span>Files: src/warehouse.c, src/engine.c · Verified by Tests 8 &amp; 9</span>
+        <span>Slide 10 of 12 · Muhammad Haris (1/3)</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 11: FAHAD ALI ==================== -->
+    <section class="slide" data-speaker="4" data-title="Ubuntu CLI & 12-Suite Verification">
+      <div class="slide-hdr">
+        <div class="hdr-path">11 // <span>UBUNTU TERMINAL CLI</span> &amp; 12-SUITE TEST HARNESS</div>
+        <div class="speaker-pill sp-4">MUHAMMAD HARIS (2024-CS-613)</div>
+      </div>
+      <div class="slide-body">
+        <h2>Ubuntu Terminal CLI (<code>main_cli.c</code>) &amp; Automated Verification</h2>
+        <div class="g2">
+          <div class="code-box"><span class="nm">$ make run-cli</span>
+=== WareSync Terminal Simulator ===
+1. Create New Warehouse
+2. Load Warehouse (.txt)  <span class="cm">// data/sample_warehouse.txt</span>
+
+[Simulation Menu]
+1. Start / Pause Simulation
+2. Submit Manual Multi-Item Order
+3. Toggle IPC fork()+pipe() Generator
+4. Switch Scheduler (FCFS / SJF / PRIO / RR)
+5. Toggle Deadlock Prevention / Resolve WFG
+6. Inspect Robots, sem_t &amp; Live PCBs
+0. Atomic Save &amp; Exit</div>
+
+          <div class="panel panel-green">
+            <div class="panel-title">12/12 OS Tests Passing (<code>test_waresync.c</code>)</div>
+            <ul>
+              <li><strong>T1–T2:</strong> Inventory guardrails, save/load, mutex oversell protection.</li>
+              <li><strong>T3–T4:</strong> Prevention ON (50 orders, 0 deadlocks), WFG cycle &amp; recovery.</li>
+              <li><strong>T5–T6:</strong> 8x speed clamping, manual intake, duplicate check &amp; pause.</li>
+              <li><strong>T7–T8:</strong> RR 500ms + IPC pipe, atomic <code>.txt</code> &amp; hash table rehash.</li>
+              <li><strong>T9–T10:</strong> Per-warehouse logs, O(1) ring wrap, PCB context save/restore.</li>
+              <li><strong>T11–T12:</strong> Non-blocking <code>sem_t</code> defer, turn token, aging &amp; RR atomicity.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="kpi"><div class="kpi-val">12 / 12</div><div class="kpi-lbl">Unit &amp; Concurrency Tests</div></div>
+          <div class="kpi"><div class="kpi-val">ASan</div><div class="kpi-lbl">make test-asan (0 leaks)</div></div>
+          <div class="kpi"><div class="kpi-val">TSan</div><div class="kpi-lbl">make test-tsan (race check)</div></div>
+          <div class="kpi"><div class="kpi-val">CLI OK</div><div class="kpi-lbl">make test-cli (IPC smoke)</div></div>
+        </div>
+      </div>
+      <div class="slide-ftr">
+        <span>Files: src/main_cli.c, tests/test_waresync.c, Makefile</span>
+        <span>Slide 11 of 12 · Muhammad Haris (2/3)</span>
+      </div>
+    </section>
+
+    <!-- ==================== SLIDE 12: FAHAD ALI ==================== -->
+    <section class="slide" data-speaker="4" data-title="Ubuntu Build, Live Demo & Conclusion">
+      <div class="slide-hdr">
+        <div class="hdr-path">12 // <span>UBUNTU BUILD</span>, LIVE DEMO &amp; CONCLUSION</div>
+        <div class="speaker-pill sp-4">MUHAMMAD HARIS (2024-CS-613)</div>
+      </div>
+      <div class="slide-body">
+        <h2>Ubuntu Build Pipeline, Live Demo &amp; Summary</h2>
+        <div class="g2">
+          <div class="code-box"><span class="cm"># 1. Install dependencies on Ubuntu</span>
+sudo apt update
+sudo apt install -y git build-essential pkg-config libgtk-4-dev
+
+<span class="cm"># 2. Clone &amp; build with -std=c11 -Wall -Wextra -Werror</span>
+git clone -b feat/frontend-gui https://github.com/wajeehajaved01/Automated-Robot-Task-Manager.git
+cd Automated-Robot-Task-Manager
+
+<span class="nm">make clean all test</span>   <span class="cm"># Builds CLI + GUI &amp; runs 12/12 tests</span>
+<span class="nm">make test-cli</span>         <span class="cm"># End-to-end CLI + IPC pipe test</span>
+<span class="nm">make run-cli</span>          <span class="cm"># Launch Ubuntu Terminal CLI</span>
+<span class="nm">make run</span>              <span class="cm"># Launch GTK4 Visual Simulator</span></div>
+
+          <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div class="panel panel-green">
+              <div class="panel-title">Technical Takeaways</div>
+              <ul>
+                <li><strong>Genuine OS Integration:</strong> Threads, mutexes, counting semaphores, IPC pipes, PCBs, WFG, and 4 schedulers actively power every operation.</li>
+                <li><strong>Production Discipline:</strong> Zero warnings under <code>-Werror</code>, atomic file I/O, and 12/12 automated tests.</li>
+                <li><strong>Equal 4-Way Ownership:</strong> Each member owns a core OS subsystem + terminal/UI integration.</li>
+              </ul>
+            </div>
+
+            <div class="panel panel-cyan" style="text-align: center; padding: 16px;">
+              <div style="font-family: var(--mono); font-size: 16px; font-weight: 800; color: var(--green);">THANK YOU · LIVE UBUNTU DEMO &amp; Q&amp;A</div>
+              <p style="margin-top: 4px;">Shah Meer (623) · Wajeeha Javed (601) · Fahad Ali (645) · Muhammad Haris (613)</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="slide-ftr">
+        <span>Repository: github.com/wajeehajaved01/Automated-Robot-Task-Manager</span>
+        <span>Slide 12 of 12 · Muhammad Haris (3/3)</span>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Overview Grid Modal -->
+  <div class="modal-bg" id="overviewOverlay">
+    <div style="max-width: 1240px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center;">
+      <h2 style="font-family: var(--mono); font-size: 18px;">SLIDE OVERVIEW // 12 SLIDES (3 PER MEMBER)</h2>
+      <button class="nav-btn" id="closeOverviewBtn">Close [Esc]</button>
+    </div>
+    <div class="ov-grid" id="overviewGrid"></div>
+  </div>
+
+  <!-- Screenshot Lightbox -->
+  <div class="lightbox" id="lightbox">
+    <img id="lightboxImg" src="" alt="Expanded Screenshot" />
+  </div>
+
+  <script>
+    (function () {
+      const slides = Array.from(document.querySelectorAll(".slide"));
+      const total = slides.length;
+      const counterEl = document.getElementById("slideCounter");
+      const progressEl = document.getElementById("progressFill");
+      const prevBtn = document.getElementById("prevBtn");
+      const nextBtn = document.getElementById("nextBtn");
+      const tabs = Array.from(document.querySelectorAll(".presenter-tab"));
+      const overviewOverlay = document.getElementById("overviewOverlay");
+      const overviewGrid = document.getElementById("overviewGrid");
+      const overviewBtn = document.getElementById("overviewBtn");
+      const closeOverviewBtn = document.getElementById("closeOverviewBtn");
+      const lightbox = document.getElementById("lightbox");
+      const lightboxImg = document.getElementById("lightboxImg");
+
+      const speakerNames = {
+        "1": "Shah Meer (2024-CS-623)",
+        "2": "Wajeeha Javed (2024-CS-601)",
+        "3": "Fahad Ali (2024-CS-645)",
+        "4": "Muhammad Haris (2024-CS-613)"
+      };
+
+      let current = 0;
+
+      slides.forEach((slide, idx) => {
+        const card = document.createElement("div");
+        card.className = "ov-card";
+        card.innerHTML = `
+          <div style="font-family:var(--mono);font-size:11px;color:var(--text-dim);">SLIDE ${String(idx + 1).padStart(2, "0")} / ${total}</div>
+          <div style="font-size:14px;font-weight:700;margin:4px 0 6px;">${slide.dataset.title || ""}</div>
+          <div style="font-family:var(--mono);font-size:11px;color:var(--green);">${speakerNames[slide.dataset.speaker] || ""}</div>
+        `;
+        card.addEventListener("click", () => {
+          goTo(idx);
+          toggleOverview(false);
+        });
+        overviewGrid.appendChild(card);
+      });
+
+      const ovCards = Array.from(overviewGrid.querySelectorAll(".ov-card"));
+
+      function goTo(index) {
+        if (index < 0 || index >= total) return;
+        slides.forEach((s, i) => s.classList.toggle("active", i === index));
+        current = index;
+
+        counterEl.textContent = `${String(current + 1).padStart(2, "0")} / ${total}`;
+        progressEl.style.width = `${((current + 1) / total) * 100}%`;
+        prevBtn.disabled = current === 0;
+        nextBtn.disabled = current === total - 1;
+
+        const sp = slides[current].dataset.speaker;
+        tabs.forEach((t, i) => t.classList.toggle("active", String(i + 1) === sp));
+        ovCards.forEach((c, i) => c.classList.toggle("current", i === current));
+      }
+
+      function toggleOverview(force) {
+        const open = typeof force === "boolean" ? force : !overviewOverlay.classList.contains("open");
+        overviewOverlay.classList.toggle("open", open);
+      }
+
+      document.querySelectorAll(".shot").forEach((el) => {
+        el.addEventListener("click", () => {
+          lightboxImg.src = el.dataset.full || el.querySelector("img").src;
+          lightbox.classList.add("open");
+        });
+      });
+
+      lightbox.addEventListener("click", () => lightbox.classList.remove("open"));
+      prevBtn.addEventListener("click", () => goTo(current - 1));
+      nextBtn.addEventListener("click", () => goTo(current + 1));
+      overviewBtn.addEventListener("click", () => toggleOverview());
+      closeOverviewBtn.addEventListener("click", () => toggleOverview(false));
+
+      tabs.forEach((tab) => {
+        tab.addEventListener("click", () => goTo(parseInt(tab.dataset.start, 10)));
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape") {
+          if (lightbox.classList.contains("open")) { lightbox.classList.remove("open"); return; }
+          if (overviewOverlay.classList.contains("open")) { toggleOverview(false); return; }
+        }
+        if (e.key === "g" || e.key === "G") { toggleOverview(); return; }
+        if (overviewOverlay.classList.contains("open") || lightbox.classList.contains("open")) return;
+
+        if (e.key === "ArrowRight" || e.key === " " || e.key === "PageDown") {
+          e.preventDefault(); goTo(current + 1);
+        } else if (e.key === "ArrowLeft" || e.key === "PageUp") {
+          e.preventDefault(); goTo(current - 1);
+        } else if (e.key === "Home") {
+          goTo(0);
+        } else if (e.key === "End") {
+          goTo(total - 1);
+        }
+      });
+
+      goTo(0);
+    })();
+  </script>
+</body>
+</html>
