@@ -1,0 +1,301 @@
+Lahore Central Warehouse
+4
+FCFS SJF PRIORITY RR
+# WARESYNC_META prevent_deadlock=1 global_algo=FCFS use_global=1 rr_quantum_ms=250
+# ITEM_META White Sugar|kg|10.00
+White Sugar 0.58
+# ITEM_META Basmati Rice|kg|10.00
+Basmati Rice 1.00
+# ITEM_META Cooking Oil|kg|10.00
+Cooking Oil 0.00
+# ITEM_META Wheat Flour|kg|10.00
+Wheat Flour 332.00
+# ITEM_META Red Lentils|kg|10.00
+Red Lentils 108.00
+# ITEM_META Rock Salt|kg|10.00
+Rock Salt 270.00
+# ITEM_META daal|kg|10.00
+daal 23.00
+# ITEM_META Brown Sugar|kg|10.00
+Brown Sugar 29.00
+# ITEM_META Saffron|kg|13.00
+Saffron 25.00
+# ITEM_META Soap|kg|13.00
+Soap 18.00
+# LOG 1|0.00|ADMIN_UPDATE|Added item 'White Sugar' (10.58 kg, low threshold 10.0)
+# LOG 2|0.00|ADMIN_UPDATE|Added item 'Basmati Rice' (39.00 kg, low threshold 10.0)
+# LOG 3|0.00|ADMIN_UPDATE|Added item 'Cooking Oil' (0.00 kg, low threshold 10.0)
+# LOG 4|0.00|ADMIN_UPDATE|Added item 'Wheat Flour' (334.00 kg, low threshold 10.0)
+# LOG 5|0.00|ADMIN_UPDATE|Added item 'Red Lentils' (108.00 kg, low threshold 10.0)
+# LOG 6|0.00|ADMIN_UPDATE|Added item 'Rock Salt' (270.00 kg, low threshold 10.0)
+# LOG 7|0.00|ADMIN_UPDATE|Added item 'daal' (30.00 kg, low threshold 10.0)
+# LOG 8|0.00|ADMIN_UPDATE|Added item 'Brown Sugar' (30.00 kg, low threshold 10.0)
+# LOG 9|0.00|ADMIN_UPDATE|Added item 'Saffron' (25.00 kg, low threshold 13.0)
+# LOG 10|0.00|ADMIN_UPDATE|Added item 'Soap' (25.00 kg, low threshold 13.0)
+# LOG 1|0.00|SIM_STATE|Simulation started (4 robots, Deadlock Prevention ON)
+# LOG 2|0.00|FILE_SYNC|Auto-saved '/mnt/d/OS LAB/Lab Project/WareSync/data/warehouse1.txt' (reset, #9)
+# LOG 3|0.00|SIM_STATE|Simulation RESET to t=0.00s (paused)
+# LOG 11|0.00|FILE_SYNC|Loaded '/mnt/d/OS LAB/Lab Project/WareSync/data/warehouse1.txt' into heap (10 items, 4 robots, hash cap 32)
+# LOG 12|0.00|SIM_STATE|Simulation started (4 robots, Deadlock Prevention ON)
+# LOG 13|14.97|SIM_STATE|Simulation PAUSED at t=14.97s
+# LOG 14|14.97|SIM_STATE|Simulation RESUMED at t=14.97s
+# LOG 15|24.20|SIM_STATE|Simulation PAUSED at t=24.20s
+# LOG 16|24.20|SIM_STATE|Simulation RESUMED at t=24.20s
+# LOG 17|32.65|ORDER_CREATED|O#1 scheduled for t=32.95s (White Sugar x2.0, Basmati Rice x3.0, prio=8)
+# LOG 18|32.65|ORDER_CREATED|O#2 scheduled for t=32.95s (Basmati Rice x3.0, White Sugar x2.0, prio=8)
+# LOG 19|32.70|ORDER_CREATED|O#3 scheduled for t=35.20s (Basmati Rice x3.0, Cooking Oil x2.0, prio=9)
+# LOG 20|32.73|ORDER_CREATED|O#4 scheduled for t=35.23s (Cooking Oil x2.0, Basmati Rice x3.0, prio=9)
+# LOG 21|32.75|ORDER_CREATED|O#5 scheduled for t=37.45s (Basmati Rice x23.0, prio=6)
+# LOG 22|32.80|ORDER_CREATED|O#6 scheduled for t=37.50s (White Sugar x8.0, prio=7)
+# LOG 23|32.85|ORDER_CREATED|O#7 scheduled for t=39.15s (Basmati Rice x27.0, prio=7)
+# LOG 24|32.88|ORDER_CREATED|O#8 scheduled for t=40.03s (daal x4.0, prio=6)
+# LOG 25|32.90|ORDER_CREATED|O#9 scheduled for t=40.90s (Saffron x3.0, Cooking Oil x4.0, prio=3)
+# LOG 26|32.93|ORDER_CREATED|O#10 scheduled for t=40.93s (daal x2.0, Soap x4.0, prio=2)
+# LOG 27|32.95|ORDER_ARRIVED|O#1 arrived at t=32.95s -> Ready Queue (White Sugar x2.0, Basmati Rice x3.0)
+# LOG 28|32.95|DISPATCH|R3 dispatched O#1 [White Sugar x2.0, Basmati Rice x3.0] (algo=FCFS, prio=8)
+# LOG 29|32.95|ORDER_CREATED|Generated 10 contention-aware orders (3 stock contention, 2 inverted pairs)
+# LOG 30|32.95|MUTEX_ACQUIRE|R3 locked box 'White Sugar' (O#1, 1-lock max)
+# LOG 31|32.95|ORDER_ARRIVED|O#2 arrived at t=32.95s -> Ready Queue (Basmati Rice x3.0, White Sugar x2.0)
+# LOG 32|32.95|DISPATCH|R1 dispatched O#2 [Basmati Rice x3.0, White Sugar x2.0] (algo=FCFS, prio=8)
+# LOG 33|33.11|MUTEX_ACQUIRE|R1 locked box 'Basmati Rice' (O#2, 1-lock max)
+# LOG 34|34.06|MUTEX_RELEASE|R3 released box lock on 'White Sugar' (O#1)
+# LOG 35|34.06|ORDER_PARKED|R3 deferred O#1 -> WAITING['Basmati Rice' #1] (defer=1); switching to next READY order
+# LOG 36|34.09|PCB_SAVE|PID=1 parked (MUTEX_DEFER, state=WAITING, L1:U0/3 rem=3, CS=1)
+# LOG 37|34.34|MUTEX_RELEASE|R1 released box lock on 'Basmati Rice' (O#2)
+# LOG 38|34.38|MUTEX_SIGNAL|R1 signaled 'Basmati Rice' unlock -> woke O#1 (WAITING -> READY, turn granted)
+# LOG 39|34.40|MUTEX_ACQUIRE|R1 locked box 'White Sugar' (O#2, 1-lock max)
+# LOG 40|34.40|PCB_RESTORE|PID=1 restored on R3 (PC=L1:U0, CS=1, cpu=1011ms, turn-token)
+# LOG 41|34.45|DISPATCH|R3 dispatched O#1 [White Sugar x2.0, Basmati Rice x3.0] (algo=FCFS, prio=8, TURN)
+# LOG 42|34.48|MUTEX_ACQUIRE|R3 locked box 'Basmati Rice' (O#1, 1-lock max)
+# LOG 43|35.21|ORDER_ARRIVED|O#3 arrived at t=35.21s -> Ready Queue (Basmati Rice x3.0, Cooking Oil x2.0)
+# LOG 44|35.25|ORDER_ARRIVED|O#4 arrived at t=35.25s -> Ready Queue (Cooking Oil x2.0, Basmati Rice x3.0)
+# LOG 45|35.25|MUTEX_RELEASE|R1 released box lock on 'White Sugar' (O#2)
+# LOG 46|35.25|DISPATCH|R4 dispatched O#4 [Cooking Oil x2.0, Basmati Rice x3.0] (algo=FCFS, prio=9)
+# LOG 47|35.31|STOCK_SHORTAGE|O#4 shortage on 'Cooking Oil': need 2.00 kg, avail 0.00 kg (atomic upfront reserve, 0 box lock needed) (all-or-nothing, 0 partial deduction)
+# LOG 48|35.46|ORDER_COMPLETED|R1 completed O#2 [Basmati Rice x3.0, White Sugar x2.0] at t=35.46s
+# LOG 49|35.48|FILE_SYNC|Auto-saved '/mnt/d/OS LAB/Lab Project/WareSync/data/warehouse1.txt' (order_completed, #1)
+# LOG 50|36.00|MUTEX_RELEASE|R3 released box lock on 'Basmati Rice' (O#1)
+# LOG 51|36.00|DISPATCH|R1 dispatched O#3 [Basmati Rice x3.0, Cooking Oil x2.0] (algo=FCFS, prio=9)
+# LOG 52|36.12|STOCK_SHORTAGE|O#3 shortage on 'Cooking Oil': need 2.00 kg, avail 0.00 kg (atomic upfront reserve, 0 box lock needed) (all-or-nothing, 0 partial deduction)
+# LOG 53|36.18|ORDER_COMPLETED|R3 completed O#1 [White Sugar x2.0, Basmati Rice x3.0] at t=36.18s
+# LOG 54|36.19|FILE_SYNC|Auto-saved '/mnt/d/OS LAB/Lab Project/WareSync/data/warehouse1.txt' (order_completed, #2)
+# LOG 55|37.46|ORDER_ARRIVED|O#5 arrived at t=37.46s -> Ready Queue (Basmati Rice x23.0)
+# LOG 56|37.46|DISPATCH|R4 dispatched O#5 [Basmati Rice x23.0] (algo=FCFS, prio=6)
+# LOG 57|37.47|MUTEX_ACQUIRE|R4 locked box 'Basmati Rice' (O#5, 1-lock max)
+# LOG 58|37.50|ORDER_ARRIVED|O#6 arrived at t=37.50s -> Ready Queue (White Sugar x8.0)
+# LOG 59|37.50|DISPATCH|R3 dispatched O#6 [White Sugar x8.0] (algo=FCFS, prio=7)
+# LOG 60|37.50|STOCK_SHORTAGE|O#6 shortage on 'White Sugar': need 8.00 kg, avail 6.58 kg (atomic upfront reserve, 0 box lock needed) (all-or-nothing, 0 partial deduction)
+# LOG 61|39.16|ORDER_ARRIVED|O#7 arrived at t=39.16s -> Ready Queue (Basmati Rice x27.0)
+# LOG 62|40.03|ORDER_ARRIVED|O#8 arrived at t=40.03s -> Ready Queue (daal x4.0)
+# LOG 63|40.03|DISPATCH|R3 dispatched O#8 [daal x4.0] (algo=FCFS, prio=6)
+# LOG 64|40.04|MUTEX_ACQUIRE|R3 locked box 'daal' (O#8, 1-lock max)
+# LOG 65|40.90|ORDER_ARRIVED|O#9 arrived at t=40.90s -> Ready Queue (Saffron x3.0, Cooking Oil x4.0)
+# LOG 66|40.90|DISPATCH|R1 dispatched O#9 [Saffron x3.0, Cooking Oil x4.0] (algo=FCFS, prio=3)
+# LOG 67|40.91|DEFER|O#9 deferred to WAITING (Pathway full, pos=1) — R1 stays free!
+# LOG 68|40.93|ORDER_ARRIVED|O#10 arrived at t=40.93s -> Ready Queue (daal x2.0, Soap x4.0)
+# LOG 69|42.05|MUTEX_RELEASE|R3 released box lock on 'daal' (O#8)
+# LOG 70|42.05|DISPATCH|R2 dispatched O#10 [daal x2.0, Soap x4.0] (algo=FCFS, prio=2)
+# LOG 71|42.05|SEM_SIGNAL|R3 freed Pathway slot -> woke O#9 to READY
+# LOG 72|42.06|MUTEX_ACQUIRE|R2 locked box 'daal' (O#10, 1-lock max)
+# LOG 73|42.07|PCB_RESTORE|PID=9 restored on R1 (PC=L0:U0, CS=1, cpu=0ms)
+# LOG 74|42.08|DISPATCH|R1 dispatched O#9 [Saffron x3.0, Cooking Oil x4.0] (algo=FCFS, prio=3)
+# LOG 75|42.09|DEFER|O#9 deferred to WAITING (Pathway full, pos=1) — R1 stays free!
+# LOG 76|42.26|ORDER_COMPLETED|R3 completed O#8 [daal x4.0] at t=42.26s
+# LOG 77|42.27|FILE_SYNC|Auto-saved '/mnt/d/OS LAB/Lab Project/WareSync/data/warehouse1.txt' (order_completed, #3)
+# LOG 78|42.73|MUTEX_RELEASE|R2 released box lock on 'daal' (O#10)
+# LOG 79|42.74|MUTEX_ACQUIRE|R2 locked box 'Soap' (O#10, 1-lock max)
+# LOG 80|44.05|MUTEX_RELEASE|R4 released box lock on 'Basmati Rice' (O#5)
+# LOG 81|44.05|DISPATCH|R1 dispatched O#7 [Basmati Rice x27.0] (algo=FCFS, prio=9)
+# LOG 82|44.05|SEM_SIGNAL|R4 freed Pathway slot -> woke O#9 to READY
+# LOG 83|44.06|STOCK_SHORTAGE|O#7 shortage on 'Basmati Rice': need 27.00 kg, avail 10.00 kg (atomic upfront reserve, 0 box lock needed) (all-or-nothing, 0 partial deduction)
+# LOG 84|44.06|PCB_RESTORE|PID=9 restored on R3 (PC=L0:U0, CS=2, cpu=0ms)
+# LOG 85|44.08|DISPATCH|R3 dispatched O#9 [Saffron x3.0, Cooking Oil x4.0] (algo=FCFS, prio=3)
+# LOG 86|44.08|MUTEX_RELEASE|R2 released box lock on 'Soap' (O#10)
+# LOG 87|44.08|STOCK_SHORTAGE|O#9 shortage on 'Cooking Oil': need 4.00 kg, avail 0.00 kg (atomic upfront reserve, 0 box lock needed) (all-or-nothing, 0 partial deduction)
+# LOG 88|44.25|ORDER_COMPLETED|R4 completed O#5 [Basmati Rice x23.0] at t=44.25s
+# LOG 89|44.25|FILE_SYNC|Auto-saved '/mnt/d/OS LAB/Lab Project/WareSync/data/warehouse1.txt' (order_completed, #4)
+# LOG 90|44.28|ORDER_COMPLETED|R2 completed O#10 [daal x2.0, Soap x4.0] at t=44.28s
+# LOG 91|44.28|FILE_SYNC|Auto-saved '/mnt/d/OS LAB/Lab Project/WareSync/data/warehouse1.txt' (order_completed, #5)
+# LOG 92|47.84|ORDER_CREATED|O#11 scheduled for t=48.14s (White Sugar x1.0, Basmati Rice x2.0, prio=8)
+# LOG 93|47.84|ORDER_CREATED|O#12 scheduled for t=48.14s (Basmati Rice x2.0, White Sugar x1.0, prio=8)
+# LOG 94|47.85|ORDER_CREATED|O#13 scheduled for t=50.35s (Basmati Rice x2.0, Cooking Oil x2.0, prio=9)
+# LOG 95|47.85|ORDER_CREATED|O#14 scheduled for t=50.35s (Cooking Oil x2.0, Basmati Rice x2.0, prio=9)
+# LOG 96|47.86|ORDER_CREATED|O#15 scheduled for t=50.36s (White Sugar x5.0, prio=4)
+# LOG 97|47.87|ORDER_CREATED|O#16 scheduled for t=50.77s (White Sugar x4.0, prio=4)
+# LOG 98|47.87|ORDER_CREATED|O#17 scheduled for t=50.77s (White Sugar x4.0, prio=3)
+# LOG 99|47.88|ORDER_CREATED|O#18 scheduled for t=51.78s (Basmati Rice x5.0, prio=7)
+# LOG 100|47.88|ORDER_CREATED|O#19 scheduled for t=51.78s (Basmati Rice x6.0, prio=8)
+# LOG 101|47.89|ORDER_CREATED|O#20 scheduled for t=52.19s (White Sugar x6.0, prio=3)
+# LOG 102|47.90|ORDER_CREATED|O#21 scheduled for t=53.20s (Cooking Oil x6.0, prio=4)
+# LOG 103|47.90|ORDER_CREATED|O#22 scheduled for t=53.20s (Cooking Oil x5.0, prio=4)
+# LOG 104|47.92|ORDER_CREATED|O#23 scheduled for t=54.82s (Cooking Oil x5.0, prio=9)
+# LOG 105|47.92|ORDER_CREATED|O#24 scheduled for t=56.42s (Cooking Oil x4.0, prio=9)
+# LOG 106|47.93|ORDER_CREATED|O#25 scheduled for t=58.03s (Cooking Oil x3.0, prio=4)
+# LOG 107|47.93|ORDER_CREATED|O#26 scheduled for t=58.03s (Cooking Oil x5.0, prio=8)
+# LOG 108|47.94|ORDER_CREATED|O#27 scheduled for t=58.44s (Cooking Oil x2.0, prio=7)
+# LOG 109|47.95|ORDER_CREATED|O#28 scheduled for t=58.45s (Basmati Rice x7.0, prio=7)
+# LOG 110|47.95|ORDER_CREATED|O#29 scheduled for t=51.45s (Basmati Rice x8.0, prio=5)
+# LOG 111|47.96|ORDER_CREATED|O#30 scheduled for t=51.81s (Basmati Rice x1.0, prio=10)
+# LOG 112|47.97|ORDER_CREATED|O#31 scheduled for t=53.17s (Brown Sugar x1.0, daal x1.0, prio=9)
+# LOG 113|47.97|ORDER_CREATED|O#32 scheduled for t=53.77s (Saffron x4.0, prio=6)
+# LOG 114|47.99|ORDER_CREATED|O#33 scheduled for t=55.14s (Saffron x5.0, prio=1)
+# LOG 115|47.99|ORDER_CREATED|O#34 scheduled for t=56.49s (Soap x2.0, Red Lentils x3.0, prio=9)
+# LOG 116|48.00|ORDER_CREATED|O#35 scheduled for t=57.10s (Rock Salt x3.0, prio=5)
+# LOG 117|48.00|ORDER_CREATED|O#36 scheduled for t=57.70s (Red Lentils x4.0, prio=2)
+# LOG 118|48.01|ORDER_CREATED|O#37 scheduled for t=58.81s (Red Lentils x3.0, Brown Sugar x2.0, prio=4)
+# LOG 119|48.02|ORDER_CREATED|O#38 scheduled for t=59.17s (Brown Sugar x1.0, prio=2)
+# LOG 120|48.02|ORDER_CREATED|O#39 scheduled for t=60.02s (Rock Salt x5.0, prio=6)
+# LOG 121|48.03|ORDER_CREATED|O#40 scheduled for t=60.38s (Soap x4.0, Cooking Oil x4.0, prio=4)
+# LOG 122|48.04|ORDER_CREATED|O#41 scheduled for t=60.39s (daal x3.0, prio=4)
+# LOG 123|48.04|ORDER_CREATED|O#42 scheduled for t=61.24s (White Sugar x2.0, prio=1)
+# LOG 124|48.05|ORDER_CREATED|O#43 scheduled for t=62.35s (Basmati Rice x5.0, prio=1)
+# LOG 125|48.05|ORDER_CREATED|O#44 scheduled for t=51.25s (Wheat Flour x2.0, prio=6)
+# LOG 126|48.06|ORDER_CREATED|O#45 scheduled for t=52.11s (daal x1.0, prio=4)
+# LOG 127|48.07|ORDER_CREATED|O#46 scheduled for t=53.47s (Wheat Flour x2.0, prio=7)
+# LOG 128|48.07|ORDER_CREATED|O#47 scheduled for t=53.82s (Brown Sugar x1.0, prio=8)
+# LOG 129|48.08|ORDER_CREATED|O#48 scheduled for t=54.68s (Soap x3.0, prio=5)
+# LOG 130|48.09|ORDER_CREATED|O#49 scheduled for t=55.04s (Cooking Oil x3.0, prio=6)
+# LOG 131|48.09|ORDER_CREATED|O#50 scheduled for t=55.89s (Brown Sugar x4.0, prio=5)
+# LOG 132|48.10|ORDER_CREATED|O#51 scheduled for t=56.75s (Soap x2.0, prio=9)
+# LOG 133|48.11|ORDER_CREATED|O#52 scheduled for t=58.11s (White Sugar x2.0, prio=1)
+# LOG 134|48.12|ORDER_CREATED|O#53 scheduled for t=58.12s (daal x2.0, prio=8)
+# LOG 135|48.12|ORDER_CREATED|O#54 scheduled for t=58.72s (Wheat Flour x4.0, prio=3)
+# LOG 136|48.13|ORDER_CREATED|O#55 scheduled for t=58.73s (Brown Sugar x3.0, prio=4)
+# LOG 137|48.14|ORDER_CREATED|O#56 scheduled for t=58.74s (Cooking Oil x4.0, prio=1)
+# LOG 138|48.14|ORDER_ARRIVED|O#11 arrived at t=48.14s -> Ready Queue (White Sugar x1.0, Basmati Rice x2.0)
+# LOG 139|48.14|ORDER_CREATED|O#57 scheduled for t=60.09s (Wheat Flour x1.0, prio=6)
+# LOG 140|48.14|DISPATCH|R3 dispatched O#11 [White Sugar x1.0, Basmati Rice x2.0] (algo=FCFS, prio=8)
+# LOG 141|48.14|ORDER_ARRIVED|O#12 arrived at t=48.14s -> Ready Queue (Basmati Rice x2.0, White Sugar x1.0)
+# LOG 142|48.14|DISPATCH|R4 dispatched O#12 [Basmati Rice x2.0, White Sugar x1.0] (algo=FCFS, prio=8)
+# LOG 143|48.14|ORDER_CREATED|O#58 scheduled for t=61.44s (Cooking Oil x5.0, prio=5)
+# LOG 144|48.14|MUTEX_ACQUIRE|R3 locked box 'White Sugar' (O#11, 1-lock max)
+# LOG 145|48.14|MUTEX_ACQUIRE|R4 locked box 'Basmati Rice' (O#12, 1-lock max)
+# LOG 146|48.14|ORDER_CREATED|O#59 scheduled for t=62.79s (Rock Salt x3.0, White Sugar x1.0, prio=6)
+# LOG 147|48.17|ORDER_CREATED|O#60 scheduled for t=48.37s (Soap x3.0, prio=10)
+# LOG 148|48.17|ORDER_CREATED|Generated 50 contention-aware orders (15 stock contention, 2 inverted pairs)
+# LOG 149|48.37|ORDER_ARRIVED|O#60 arrived at t=48.37s -> Ready Queue (Soap x3.0)
+# LOG 150|48.37|DISPATCH|R1 dispatched O#60 [Soap x3.0] (algo=FCFS, prio=10)
+# LOG 151|48.37|DEFER|O#60 deferred to WAITING (Pathway full, pos=1) — R1 stays free!
+# LOG 152|48.64|MUTEX_RELEASE|R3 released box lock on 'White Sugar' (O#11)
+# LOG 153|48.65|SEM_SIGNAL|R3 freed Pathway slot -> woke O#60 to READY
+# LOG 154|48.65|ORDER_PARKED|R3 deferred O#11 -> WAITING['Basmati Rice' #1] (defer=1); switching to next READY order
+# LOG 155|48.65|PCB_RESTORE|PID=60 restored on R2 (PC=L0:U0, CS=1, cpu=0ms)
+# LOG 156|48.66|PCB_SAVE|PID=11 parked (MUTEX_DEFER, state=WAITING, L1:U0/2 rem=2, CS=1)
+# LOG 157|48.67|DISPATCH|R2 dispatched O#60 [Soap x3.0] (algo=FCFS, prio=10)
+# LOG 158|48.68|MUTEX_ACQUIRE|R2 locked box 'Soap' (O#60, 1-lock max)
+# LOG 159|48.73|MUTEX_RELEASE|R4 released box lock on 'Basmati Rice' (O#12)
+# LOG 160|48.73|MUTEX_SIGNAL|R4 signaled 'Basmati Rice' unlock -> woke O#11 (WAITING -> READY, turn granted)
+# LOG 161|48.74|MUTEX_ACQUIRE|R4 locked box 'White Sugar' (O#12, 1-lock max)
+# LOG 162|48.74|PCB_RESTORE|PID=11 restored on R3 (PC=L1:U0, CS=1, cpu=501ms, turn-token)
+# LOG 163|48.75|DISPATCH|R3 dispatched O#11 [White Sugar x1.0, Basmati Rice x2.0] (algo=FCFS, prio=8, TURN)
+# LOG 164|48.75|DEFER|O#11 deferred to WAITING (Pathway full, pos=1) — R3 stays free!
+# LOG 165|48.97|SIM_STATE|Simulation PAUSED at t=48.97s
+# LOG 166|48.97|SIM_STATE|Simulation RESUMED at t=48.97s
+# LOG 167|49.03|MUTEX_RELEASE|R4 released box lock on 'White Sugar' (O#12)
+# LOG 168|49.04|SEM_SIGNAL|R4 freed Pathway slot -> woke O#11 to READY
+# LOG 169|49.04|PCB_RESTORE|PID=11 restored on R1 (PC=L1:U0, CS=2, cpu=501ms, turn-token)
+# LOG 170|49.05|DISPATCH|R1 dispatched O#11 [White Sugar x1.0, Basmati Rice x2.0] (algo=FCFS, prio=8, TURN)
+# LOG 171|49.06|MUTEX_ACQUIRE|R1 locked box 'Basmati Rice' (O#11, 1-lock max)
+# LOG 172|49.23|ORDER_COMPLETED|R4 completed O#12 [Basmati Rice x2.0, White Sugar x1.0] at t=49.23s
+# LOG 173|49.24|FILE_SYNC|Auto-saved '/mnt/d/OS LAB/Lab Project/WareSync/data/warehouse1.txt' (order_completed, #6)
+# LOG 174|49.68|MUTEX_RELEASE|R2 released box lock on 'Soap' (O#60)
+# LOG 175|49.87|ORDER_COMPLETED|R2 completed O#60 [Soap x3.0] at t=49.87s
+# LOG 176|49.87|MUTEX_RELEASE|R1 released box lock on 'Basmati Rice' (O#11)
+# LOG 177|49.88|FILE_SYNC|Auto-saved '/mnt/d/OS LAB/Lab Project/WareSync/data/warehouse1.txt' (order_completed, #7)
+# LOG 178|50.06|ORDER_COMPLETED|R1 completed O#11 [White Sugar x1.0, Basmati Rice x2.0] at t=50.06s
+# LOG 179|50.08|FILE_SYNC|Auto-saved '/mnt/d/OS LAB/Lab Project/WareSync/data/warehouse1.txt' (order_completed, #8)
+# LOG 180|50.35|ORDER_ARRIVED|O#13 arrived at t=50.35s -> Ready Queue (Basmati Rice x2.0, Cooking Oil x2.0)
+# LOG 181|50.35|DISPATCH|R1 dispatched O#13 [Basmati Rice x2.0, Cooking Oil x2.0] (algo=FCFS, prio=9)
+# LOG 182|50.36|ORDER_ARRIVED|O#14 arrived at t=50.36s -> Ready Queue (Cooking Oil x2.0, Basmati Rice x2.0)
+# LOG 183|50.36|DISPATCH|R4 dispatched O#14 [Cooking Oil x2.0, Basmati Rice x2.0] (algo=FCFS, prio=9)
+# LOG 184|50.36|STOCK_SHORTAGE|O#13 shortage on 'Cooking Oil': need 2.00 kg, avail 0.00 kg (atomic upfront reserve, 0 box lock needed) (all-or-nothing, 0 partial deduction)
+# LOG 185|50.36|ORDER_ARRIVED|O#15 arrived at t=50.36s -> Ready Queue (White Sugar x5.0)
+# LOG 186|50.36|DISPATCH|R2 dispatched O#15 [White Sugar x5.0] (algo=FCFS, prio=4)
+# LOG 187|50.36|STOCK_SHORTAGE|O#14 shortage on 'Cooking Oil': need 2.00 kg, avail 0.00 kg (atomic upfront reserve, 0 box lock needed) (all-or-nothing, 0 partial deduction)
+# LOG 188|50.39|STOCK_SHORTAGE|O#15 shortage on 'White Sugar': need 5.00 kg, avail 4.58 kg (atomic upfront reserve, 0 box lock needed) (all-or-nothing, 0 partial deduction)
+# LOG 189|50.77|ORDER_ARRIVED|O#16 arrived at t=50.77s -> Ready Queue (White Sugar x4.0)
+# LOG 190|50.77|DISPATCH|R3 dispatched O#16 [White Sugar x4.0] (algo=FCFS, prio=4)
+# LOG 191|50.78|ORDER_ARRIVED|O#17 arrived at t=50.78s -> Ready Queue (White Sugar x4.0)
+# LOG 192|50.78|MUTEX_ACQUIRE|R3 locked box 'White Sugar' (O#16, 1-lock max)
+# LOG 193|51.26|ORDER_ARRIVED|O#44 arrived at t=51.26s -> Ready Queue (Wheat Flour x2.0)
+# LOG 194|51.26|DISPATCH|R2 dispatched O#44 [Wheat Flour x2.0] (algo=FCFS, prio=6)
+# LOG 195|51.27|MUTEX_ACQUIRE|R2 locked box 'Wheat Flour' (O#44, 1-lock max)
+# LOG 196|51.46|ORDER_ARRIVED|O#29 arrived at t=51.46s -> Ready Queue (Basmati Rice x8.0)
+# LOG 197|51.46|DISPATCH|R4 dispatched O#29 [Basmati Rice x8.0] (algo=FCFS, prio=5)
+# LOG 198|51.47|DEFER|O#29 deferred to WAITING (Pathway full, pos=1) — R4 stays free!
+# LOG 199|51.78|ORDER_ARRIVED|O#18 arrived at t=51.78s -> Ready Queue (Basmati Rice x5.0)
+# LOG 200|51.78|DISPATCH|R4 dispatched O#18 [Basmati Rice x5.0] (algo=FCFS, prio=7)
+# LOG 201|51.79|ORDER_ARRIVED|O#19 arrived at t=51.79s -> Ready Queue (Basmati Rice x6.0)
+# LOG 202|51.79|DEFER|O#18 deferred to WAITING (Pathway full, pos=2) — R4 stays free!
+# LOG 203|51.79|DISPATCH|R1 dispatched O#19 [Basmati Rice x6.0] (algo=FCFS, prio=8)
+# LOG 204|51.79|DEFER|O#19 deferred to WAITING (Pathway full, pos=3) — R1 stays free!
+# LOG 205|51.81|ORDER_ARRIVED|O#30 arrived at t=51.81s -> Ready Queue (Basmati Rice x1.0)
+# LOG 206|51.81|DISPATCH|R4 dispatched O#30 [Basmati Rice x1.0] (algo=FCFS, prio=10)
+# LOG 207|51.81|DEFER|O#30 deferred to WAITING (Pathway full, pos=4) — R4 stays free!
+# LOG 208|51.94|MUTEX_RELEASE|R2 released box lock on 'Wheat Flour' (O#44)
+# LOG 209|51.94|SEM_SIGNAL|R2 freed Pathway slot -> woke O#29 to READY
+# LOG 210|51.95|PCB_RESTORE|PID=29 restored on R4 (PC=L0:U0, CS=1, cpu=0ms)
+# LOG 211|51.96|DISPATCH|R4 dispatched O#29 [Basmati Rice x8.0] (algo=FCFS, prio=5)
+# LOG 212|51.96|SEM_SIGNAL|R4 freed Pathway slot -> woke O#18 to READY
+# LOG 213|51.97|STOCK_SHORTAGE|O#29 shortage on 'Basmati Rice': need 8.00 kg, avail 6.00 kg (atomic upfront reserve, 0 box lock needed) (all-or-nothing, 0 partial deduction)
+# LOG 214|51.97|PCB_RESTORE|PID=18 restored on R1 (PC=L0:U0, CS=1, cpu=0ms)
+# LOG 215|51.98|DISPATCH|R1 dispatched O#18 [Basmati Rice x5.0] (algo=FCFS, prio=7)
+# LOG 216|51.99|MUTEX_ACQUIRE|R1 locked box 'Basmati Rice' (O#18, 1-lock max)
+# LOG 217|52.11|ORDER_ARRIVED|O#45 arrived at t=52.11s -> Ready Queue (daal x1.0)
+# LOG 218|52.11|DISPATCH|R4 dispatched O#45 [daal x1.0] (algo=FCFS, prio=4)
+# LOG 219|52.11|DEFER|O#45 deferred to WAITING (Pathway full, pos=3) — R4 stays free!
+# LOG 220|52.14|ORDER_COMPLETED|R2 completed O#44 [Wheat Flour x2.0] at t=52.14s
+# LOG 221|52.14|FILE_SYNC|Auto-saved '/mnt/d/OS LAB/Lab Project/WareSync/data/warehouse1.txt' (order_completed, #9)
+# LOG 222|52.19|ORDER_ARRIVED|O#20 arrived at t=52.19s -> Ready Queue (White Sugar x6.0)
+# LOG 223|52.78|MUTEX_RELEASE|R3 released box lock on 'White Sugar' (O#16)
+# LOG 224|52.78|DISPATCH|R2 dispatched O#17 [White Sugar x4.0] (algo=FCFS, prio=3)
+# LOG 225|52.78|SEM_SIGNAL|R3 freed Pathway slot -> woke O#19 to READY
+# LOG 226|52.78|DISPATCH|R4 dispatched O#20 [White Sugar x6.0] (algo=FCFS, prio=3)
+# LOG 227|52.80|SEM_SIGNAL|R2 freed Pathway slot -> woke O#30 to READY
+# LOG 228|52.80|STOCK_SHORTAGE|O#17 shortage on 'White Sugar': need 4.00 kg, avail 0.58 kg (atomic upfront reserve, 0 box lock needed) (all-or-nothing, 0 partial deduction)
+# LOG 229|52.82|SEM_SIGNAL|R4 freed Pathway slot -> woke O#45 to READY
+# LOG 230|52.83|STOCK_SHORTAGE|O#20 shortage on 'White Sugar': need 6.00 kg, avail 0.58 kg (atomic upfront reserve, 0 box lock needed) (all-or-nothing, 0 partial deduction)
+# LOG 231|52.84|PCB_RESTORE|PID=45 restored on R2 (PC=L0:U0, CS=1, cpu=0ms)
+# LOG 232|52.85|DISPATCH|R2 dispatched O#45 [daal x1.0] (algo=FCFS, prio=4)
+# LOG 233|52.85|MUTEX_ACQUIRE|R2 locked box 'daal' (O#45, 1-lock max)
+# LOG 234|52.97|ORDER_COMPLETED|R3 completed O#16 [White Sugar x4.0] at t=52.97s
+# LOG 235|52.99|FILE_SYNC|Auto-saved '/mnt/d/OS LAB/Lab Project/WareSync/data/warehouse1.txt' (order_completed, #10)
+# LOG 236|53.17|ORDER_ARRIVED|O#31 arrived at t=53.17s -> Ready Queue (Brown Sugar x1.0, daal x1.0)
+# LOG 237|53.17|DISPATCH|R3 dispatched O#31 [Brown Sugar x1.0, daal x1.0] (algo=FCFS, prio=9)
+# LOG 238|53.18|DEFER|O#31 deferred to WAITING (Pathway full, pos=1) — R3 stays free!
+# LOG 239|53.19|MUTEX_RELEASE|R2 released box lock on 'daal' (O#45)
+# LOG 240|53.20|ORDER_ARRIVED|O#21 arrived at t=53.20s -> Ready Queue (Cooking Oil x6.0)
+# LOG 241|53.20|SEM_SIGNAL|R2 freed Pathway slot -> woke O#31 to READY
+# LOG 242|53.20|DISPATCH|R4 dispatched O#21 [Cooking Oil x6.0] (algo=FCFS, prio=4)
+# LOG 243|53.21|ORDER_ARRIVED|O#22 arrived at t=53.21s -> Ready Queue (Cooking Oil x5.0)
+# LOG 244|53.21|DISPATCH|R3 dispatched O#22 [Cooking Oil x5.0] (algo=FCFS, prio=4)
+# LOG 245|53.21|STOCK_SHORTAGE|O#21 shortage on 'Cooking Oil': need 6.00 kg, avail 0.00 kg (atomic upfront reserve, 0 box lock needed) (all-or-nothing, 0 partial deduction)
+# LOG 246|53.24|STOCK_SHORTAGE|O#22 shortage on 'Cooking Oil': need 5.00 kg, avail 0.00 kg (atomic upfront reserve, 0 box lock needed) (all-or-nothing, 0 partial deduction)
+# LOG 247|53.24|SIM_STATE|Simulation PAUSED at t=53.24s
+# LOG 248|53.24|SIM_STATE|Simulation RESUMED at t=53.24s
+# LOG 249|53.24|PCB_RESTORE|PID=31 restored on R3 (PC=L0:U0, CS=1, cpu=0ms)
+# LOG 250|53.25|DISPATCH|R3 dispatched O#31 [Brown Sugar x1.0, daal x1.0] (algo=FCFS, prio=9)
+# LOG 251|53.26|MUTEX_ACQUIRE|R3 locked box 'Brown Sugar' (O#31, 1-lock max)
+# LOG 252|53.38|ORDER_COMPLETED|R2 completed O#45 [daal x1.0] at t=53.38s
+# LOG 253|53.39|FILE_SYNC|Auto-saved '/mnt/d/OS LAB/Lab Project/WareSync/data/warehouse1.txt' (order_completed, #11)
+# LOG 254|53.47|ORDER_ARRIVED|O#46 arrived at t=53.47s -> Ready Queue (Wheat Flour x2.0)
+# LOG 255|53.47|DISPATCH|R4 dispatched O#46 [Wheat Flour x2.0] (algo=FCFS, prio=7)
+# LOG 256|53.48|DEFER|O#46 deferred to WAITING (Pathway full, pos=1) — R4 stays free!
+# LOG 257|53.76|MUTEX_RELEASE|R3 released box lock on 'Brown Sugar' (O#31)
+# LOG 258|53.77|MUTEX_ACQUIRE|R3 locked box 'daal' (O#31, 1-lock max)
+# LOG 259|53.78|ORDER_ARRIVED|O#32 arrived at t=53.78s -> Ready Queue (Saffron x4.0)
+# LOG 260|53.78|DISPATCH|R4 dispatched O#32 [Saffron x4.0] (algo=FCFS, prio=6)
+# LOG 261|53.79|DEFER|O#32 deferred to WAITING (Pathway full, pos=2) — R4 stays free!
+# LOG 262|53.83|ORDER_ARRIVED|O#47 arrived at t=53.83s -> Ready Queue (Brown Sugar x1.0)
+# LOG 263|53.83|DISPATCH|R4 dispatched O#47 [Brown Sugar x1.0] (algo=FCFS, prio=8)
+# LOG 264|53.84|DEFER|O#47 deferred to WAITING (Pathway full, pos=3) — R4 stays free!
+# LOG 265|53.99|MUTEX_RELEASE|R1 released box lock on 'Basmati Rice' (O#18)
+# LOG 266|53.99|PCB_RESTORE|PID=19 restored on R4 (PC=L0:U0, CS=1, cpu=0ms)
+# LOG 267|53.99|SEM_SIGNAL|R1 freed Pathway slot -> woke O#46 to READY
+# LOG 268|53.99|PCB_RESTORE|PID=30 restored on R2 (PC=L0:U0, CS=1, cpu=0ms)
+# LOG 269|54.00|DISPATCH|R4 dispatched O#19 [Basmati Rice x6.0] (algo=FCFS, prio=9)
+# LOG 270|54.01|SEM_SIGNAL|R4 freed Pathway slot -> woke O#32 to READY
+# LOG 271|54.02|STOCK_SHORTAGE|O#19 shortage on 'Basmati Rice': need 6.00 kg, avail 1.00 kg (atomic upfront reserve, 0 box lock needed) (all-or-nothing, 0 partial deduction)
+# LOG 272|54.03|DISPATCH|R2 dispatched O#30 [Basmati Rice x1.0] (algo=FCFS, prio=10)
+# LOG 273|54.04|MUTEX_ACQUIRE|R2 locked box 'Basmati Rice' (O#30, 1-lock max)
+# LOG 274|54.05|SIM_STATE|Simulation PAUSED at t=54.05s

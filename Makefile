@@ -64,7 +64,7 @@ test-cli: $(CLI_TARGET)
 	@echo "CLI END-TO-END SMOKE TEST PASSED!"
 
 run: $(GUI_TARGET)
-	./$(GUI_TARGET)
+	GSK_RENDERER=cairo ./$(GUI_TARGET)
 
 run-cli: $(CLI_TARGET)
 	./$(CLI_TARGET)

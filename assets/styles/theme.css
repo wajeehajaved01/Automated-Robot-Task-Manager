@@ -215,8 +215,8 @@ scale slider {
 .ws-pipe-header {
     background: #001822;
     border-bottom: 1px solid @ws-border;
-    padding: 8px 16px;
-    min-height: 58px;
+    padding: 6px 8px;
+    min-height: 52px;
 }
 
 .ws-pipe-brand {
@@ -224,15 +224,15 @@ scale slider {
     font-size: 16px;
     color: @ws-text;
     letter-spacing: 0.2px;
-    margin-right: 4px;
+    margin-right: 0;
 }
 
 .ws-hdr-pill {
     background: @ws-panel;
     border: 1px solid @ws-border;
     border-radius: 8px;
-    padding: 6px 12px;
-    min-height: 34px;
+    padding: 4px 7px;
+    min-height: 32px;
     color: @ws-text;
     font-size: 13px;
     font-weight: 600;
@@ -250,45 +250,45 @@ scale slider {
 }
 
 .ws-hdr-badge {
-    border-radius: 999px;
-    padding: 4px 11px;
+    border-radius: 0;
+    padding: 2px 2px;
     font-size: 11px;
     font-weight: 700;
-    letter-spacing: 0.3px;
-    background: rgba(4, 152, 236, 0.14);
+    letter-spacing: 0.1px;
+    background: transparent;
     color: #67C8FF;
-    border: 1px solid rgba(4, 152, 236, 0.38);
+    border: none;
 }
 
 .ws-badge-on {
-    background: rgba(0, 237, 100, 0.14);
+    background: transparent;
     color: @ws-accent;
-    border-color: rgba(0, 237, 100, 0.42);
+    border: none;
 }
 
 .ws-badge-off {
-    background: rgba(255, 192, 16, 0.16);
+    background: transparent;
     color: #FFD14D;
-    border-color: rgba(255, 192, 16, 0.48);
+    border: none;
 }
 
 .ws-clock-pill {
     font-family: "Cascadia Code", "Cascadia Mono", monospace;
-    font-size: 13px;
+    font-size: 12px;
     font-weight: 700;
     color: @ws-text;
-    background: @ws-inset;
-    border: 1px solid @ws-border;
-    border-radius: 8px;
-    padding: 6px 11px;
+    background: transparent;
+    border: none;
+    border-radius: 0;
+    padding: 2px 4px;
 }
 
 .ws-speed-box {
     background: @ws-inset;
     border: 1px solid @ws-border;
     border-radius: 8px;
-    padding: 2px 10px;
-    min-height: 34px;
+    padding: 2px 7px;
+    min-height: 32px;
 }
 
 .ws-speed-val {
@@ -303,10 +303,10 @@ scale slider {
     color: @ws-text;
     border: 1px solid @ws-border;
     border-radius: 7px;
-    padding: 5px 12px;
+    padding: 4px 7px;
     font-size: 13px;
     font-weight: 600;
-    min-height: 34px;
+    min-height: 32px;
 }
 
 .ws-btn-mini:hover {
@@ -319,10 +319,10 @@ scale slider {
     color: #001E2B;
     border: 1px solid @ws-accent;
     border-radius: 7px;
-    padding: 5px 14px;
+    padding: 4px 9px;
     font-size: 13px;
     font-weight: 800;
-    min-height: 34px;
+    min-height: 32px;
 }
 
 .ws-btn-mini-primary:hover {
@@ -456,6 +456,24 @@ scale slider {
     min-height: 34px;
 }
 
+.ws-compact-spin {
+    padding: 2px 4px;
+}
+
+.ws-compact-spin > text {
+    min-width: 24px;
+}
+
+.ws-compact-spin > button {
+    min-width: 18px;
+    padding: 0 1px;
+}
+
+.ws-intake-row .ws-btn-mini,
+.ws-intake-row .ws-btn-mini-danger {
+    padding: 4px 6px;
+}
+
 .ws-helper-muted {
     color: @ws-muted;
     font-size: 12px;
@@ -543,8 +561,8 @@ scale slider {
 .ws-robot-card {
     background: @ws-surface;
     border: 1px solid @ws-border;
-    border-radius: 12px;
-    padding: 14px 16px;
+    border-radius: 10px;
+    padding: 6px 10px;
 }
 
 .ws-card-deadlock {
@@ -553,22 +571,22 @@ scale slider {
 }
 
 .ws-robot-id {
-    font-size: 16px;
+    font-size: 13px;
     font-weight: 800;
     color: @ws-text;
 }
 
 .ws-robot-rate {
     font-family: "Cascadia Code", "Cascadia Mono", monospace;
-    font-size: 12px;
+    font-size: 11px;
     color: @ws-muted;
-    margin-left: 6px;
+    margin-left: 4px;
 }
 
 .ws-state-badge {
     border-radius: 999px;
-    padding: 3px 11px;
-    font-size: 11px;
+    padding: 2px 8px;
+    font-size: 10px;
     font-weight: 800;
     letter-spacing: 0.4px;
 }
@@ -617,19 +635,19 @@ scale slider {
 
 .ws-pbar trough,
 .ws-pbar-danger trough {
-    min-height: 8px;
+    min-height: 5px;
     border-radius: 999px;
     background: @ws-inset;
 }
 
 .ws-pbar progress {
-    min-height: 8px;
+    min-height: 5px;
     border-radius: 999px;
     background: @ws-accent;
 }
 
 .ws-pbar-danger progress {
-    min-height: 8px;
+    min-height: 5px;
     border-radius: 999px;
     background: @ws-danger;
 }
@@ -641,7 +659,8 @@ scale slider {
 .ws-chip-held,
 .ws-chip-wait,
 .ws-chip-deadlock,
-.ws-chip-low {
+.ws-chip-low,
+.ws-chip-out {
     border-radius: 999px;
     padding: 2px 9px;
     font-size: 11px;
@@ -672,6 +691,12 @@ scale slider {
     border: 1px solid rgba(255, 192, 16, 0.50);
 }
 
+.ws-chip-out {
+    background: rgba(255, 76, 76, 0.18);
+    color: @ws-danger;
+    border: 1px solid rgba(255, 76, 76, 0.50);
+}
+
 .ws-chip-info {
     color: #67C8FF;
     font-size: 12px;
@@ -694,6 +719,10 @@ scale slider {
 
 .ws-inv-avail-low {
     color: @ws-amber;
+}
+
+.ws-inv-avail-out {
+    color: @ws-danger;
 }
 
 .ws-inv-nums {
@@ -833,12 +862,7 @@ scale slider {
     color: @ws-text;
 }
 
-.ws-welcome-top-meta {
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: 0.8px;
-    color: @ws-muted;
-}
+/* Top-right metadata area — cleared of V1.0 dev markers */
 
 .ws-welcome-body {
     padding: 16px 40px;
@@ -884,6 +908,21 @@ scale slider {
     margin-left: 0;
 }
 
+/* Entry call-to-action below capability chips */
+.ws-welcome-entry {
+    background: @ws-inset;
+    border: 1px solid @ws-border;
+    border-radius: 28px;
+    padding: 8px 24px;
+    font-size: 13px;
+    font-weight: 600;
+    color: @ws-text;
+    margin-top: 8px;
+    min-height: 34px;
+    align-items: center;
+    display: flex;
+}
+
 .ws-illustration-frame {
     background: @ws-panel;
     border: 1px solid @ws-border;
@@ -919,8 +958,19 @@ scale slider {
     font-weight: 800;
 }
 
-.ws-continue-button:hover {
-    background: @ws-accent-hover;
+/* Quiet minimal loading bar — pulses indeterminately */
+.ws-continue-button.pulsing {
+    animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.4; }
+    100% { opacity: 1; }
+}
+
+.ws-continue-button[visible="false"] {
+    opacity: 0;
 }
 
 .ws-selection-body {
@@ -1048,9 +1098,9 @@ scale slider {
  * ============================================================================ */
 
 .ws-badge-sem {
-    background: rgba(4, 152, 236, 0.14);
+    background: transparent;
     color: #7AD0FF;
-    border-color: rgba(91, 192, 255, 0.38);
+    border: none;
     font-family: "Cascadia Code", "Cascadia Mono", monospace;
 }
 
@@ -1162,8 +1212,8 @@ scale slider {
 .ws-pcb-card {
     background: rgba(0, 21, 31, 0.72);
     border: 1px solid rgba(4, 152, 236, 0.28);
-    border-radius: 8px;
-    padding: 7px 10px;
+    border-radius: 7px;
+    padding: 4px 8px;
 }
 
 .ws-pcb-mini-text {

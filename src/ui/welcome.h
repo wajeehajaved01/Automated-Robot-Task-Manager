@@ -7,7 +7,6 @@ typedef void (*WsWelcomeContinueCallback)(gpointer user_data);
 
 typedef struct {
     GtkWidget *root;
-    GtkWidget *continue_button;
     GtkWidget *drawing_area;
     GtkSettings *settings;
     WsWelcomeContinueCallback callback;
