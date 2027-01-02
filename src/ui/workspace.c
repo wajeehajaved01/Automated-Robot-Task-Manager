@@ -735,7 +735,7 @@ static void on_speed_changed(GtkRange *range, gpointer user_data)
     double val = gtk_range_get_value(range);
     waresync_set_sim_speed(ws->warehouse, val);
     char buf[32];
-    snprintf(buf, sizeof(buf), "%.2fx", val);
+    snprintf(buf, sizeof(buf), "%.2gx", val);
     gtk_label_set_text(GTK_LABEL(ws->speed_label), buf);
 }
 
@@ -2198,7 +2198,10 @@ static gboolean refresh_snapshot(gpointer user_data)
     gtk_label_set_text(GTK_LABEL(ws->clock_label), clk);
 
     ws->updating_controls = TRUE;
-    gtk_range_set_value(GTK_RANGE(ws->speed_scale), snap.sim_speed);
+    if (!(gtk_widget_get_state_flags(ws->speed_scale) & GTK_STATE_FLAG_ACTIVE) &&
+        fabs(gtk_range_get_value(GTK_RANGE(ws->speed_scale)) - snap.sim_speed) > 0.005) {
+        gtk_range_set_value(GTK_RANGE(ws->speed_scale), snap.sim_speed);
+    }
     char spd[16];
     snprintf(spd, sizeof(spd), "%.2gx", snap.sim_speed);
     gtk_label_set_text(GTK_LABEL(ws->speed_label), spd);
@@ -2258,7 +2261,7 @@ static gboolean refresh_snapshot(gpointer user_data)
 
 static GtkWidget *build_top_header(WsWorkspace *ws)
 {
-    GtkWidget *hdr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
+    GtkWidget *hdr = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_add_css_class(hdr, "ws-pipe-header");
 
     GtkWidget *mark = ws_header_create_brand_mark();
@@ -2326,18 +2329,20 @@ static GtkWidget *build_top_header(WsWorkspace *ws)
     gtk_widget_set_tooltip_text(ws->clock_label, "Simulation clock (simTime)");
     gtk_box_append(GTK_BOX(hdr), ws->clock_label);
 
-    GtkWidget *spd_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 6);
+    GtkWidget *spd_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 8);
     gtk_widget_add_css_class(spd_box, "ws-speed-box");
     ws->speed_scale = gtk_scale_new_with_range(GTK_ORIENTATION_HORIZONTAL,
                                                WS_MIN_SIM_SPEED, WS_MAX_SIM_SPEED, 0.25);
     gtk_scale_set_draw_value(GTK_SCALE(ws->speed_scale), FALSE);
     gtk_range_set_value(GTK_RANGE(ws->speed_scale), 1.0);
-    gtk_widget_set_size_request(ws->speed_scale, 64, -1);
+    gtk_widget_set_size_request(ws->speed_scale, 124, -1);
+    gtk_widget_set_valign(ws->speed_scale, GTK_ALIGN_CENTER);
     gtk_widget_set_tooltip_text(ws->speed_scale, "Simulation speed (0.25x to 8x)");
     g_signal_connect(ws->speed_scale, "value-changed", G_CALLBACK(on_speed_changed), ws);
     ws->speed_label = gtk_label_new("1x");
     gtk_widget_add_css_class(ws->speed_label, "ws-speed-val");
-    gtk_widget_set_size_request(ws->speed_label, 28, -1);
+    gtk_widget_set_size_request(ws->speed_label, 42, -1);
+    gtk_label_set_xalign(GTK_LABEL(ws->speed_label), 1.0f);
     gtk_box_append(GTK_BOX(spd_box), ws->speed_scale);
     gtk_box_append(GTK_BOX(spd_box), ws->speed_label);
     gtk_box_append(GTK_BOX(hdr), spd_box);

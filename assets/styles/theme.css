@@ -187,6 +187,11 @@ checkbutton:checked radio {
 }
 
 /* Scale / Speed Slider */
+scale {
+    padding: 8px 6px;
+    min-height: 22px;
+}
+
 scale trough {
     background: @ws-inset;
     border: 1px solid @ws-border;
@@ -197,15 +202,16 @@ scale trough {
 scale highlight {
     background: @ws-accent;
     border-radius: 999px;
+    min-height: 6px;
 }
 
 scale slider {
     background: @ws-text;
     border: 2px solid @ws-accent;
     border-radius: 999px;
-    min-width: 14px;
-    min-height: 14px;
-    margin: -5px 0;
+    min-width: 15px;
+    min-height: 15px;
+    margin: -6px 0;
 }
 
 /* ============================================================================
@@ -215,8 +221,8 @@ scale slider {
 .ws-pipe-header {
     background: #001822;
     border-bottom: 1px solid @ws-border;
-    padding: 6px 8px;
-    min-height: 52px;
+    padding: 8px 14px;
+    min-height: 54px;
 }
 
 .ws-pipe-brand {
@@ -280,15 +286,15 @@ scale slider {
     background: transparent;
     border: none;
     border-radius: 0;
-    padding: 2px 4px;
+    padding: 4px 10px;
 }
 
 .ws-speed-box {
     background: @ws-inset;
     border: 1px solid @ws-border;
     border-radius: 8px;
-    padding: 2px 7px;
-    min-height: 32px;
+    padding: 2px 12px;
+    min-height: 34px;
 }
 
 .ws-speed-val {
@@ -303,10 +309,10 @@ scale slider {
     color: @ws-text;
     border: 1px solid @ws-border;
     border-radius: 7px;
-    padding: 4px 7px;
+    padding: 5px 12px;
     font-size: 13px;
     font-weight: 600;
-    min-height: 32px;
+    min-height: 34px;
 }
 
 .ws-btn-mini:hover {
@@ -319,10 +325,10 @@ scale slider {
     color: #001E2B;
     border: 1px solid @ws-accent;
     border-radius: 7px;
-    padding: 4px 9px;
+    padding: 5px 14px;
     font-size: 13px;
     font-weight: 800;
-    min-height: 32px;
+    min-height: 34px;
 }
 
 .ws-btn-mini-primary:hover {
